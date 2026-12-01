@@ -1029,8 +1029,7 @@ function renderPFStudent(){
       <div style="font-size:14px;font-weight:700;margin-bottom:6px">${cfg.label} <span style="font-weight:400;color:var(--muted);font-size:12px">· ${area}</span></div>
       <div class="table-wrap"><table class="pf-table"><thead>
         <tr>${criteria.map(c=>{const col=colorOf(c);return `<th colspan="${evals1.length+evals2.length+1}" style="text-align:center;background:${col.header};color:#fff">${c}</th>`;}).join('')}
-          <th rowspan="2" style="text-align:center">Suma</th><th rowspan="2" style="text-align:center">Nota Final</th>
-          <th rowspan="2">Descripción cualitativa</th><th rowspan="2">Sugerencias para avanzar</th></tr>
+          <th rowspan="2" style="text-align:center">Suma</th><th rowspan="2" style="text-align:center">Nota Final</th></tr>
         <tr>${criteria.map(c=>{const col=colorOf(c);return `
           ${evals1.map(ev=>`<th style="text-align:center;font-weight:400;color:${col.header};background:${col.tint}">${hasBoth?'S1·':''}${ev}</th>`).join('')}
           ${evals2.map(ev=>`<th style="text-align:center;font-weight:400;color:${col.header};background:${col.tint}">${hasBoth?'S2·':''}${ev}</th>`).join('')}
@@ -1047,8 +1046,6 @@ function renderPFStudent(){
         }).join('')}
         <td class="num" id="pf-sum-${sid}">${sum??'—'}</td>
         <td class="num" id="pf-grade-${sid}">${grade??'—'}</td>
-        <td class="pf-desc-cell" id="pf-desc-${sid}">${sum==null?'<span style="opacity:.5">Pendiente</span>':getDescriptorText(cfg.desc,sum)}</td>
-        <td class="pf-desc-cell" id="pf-next-${sid}">${sum==null?'<span style="opacity:.5">—</span>':getNextLevelSuggestion(cfg.desc,sum)}</td>
       </tr></tbody></table></div>
     </div>`;
   });
@@ -1135,8 +1132,6 @@ function renderPFTable(){
       ${criteria.map(c=>{const col=critColor(c);return `<th colspan="${evals1.length+evals2.length+1}" style="text-align:center;background:${col.header};color:#fff">${c}</th>`;}).join('')}
       <th rowspan="2" style="text-align:center">Suma</th>
       <th rowspan="2" style="text-align:center">Nota Final</th>
-      <th rowspan="2">Descripción cualitativa</th>
-      <th rowspan="2">Sugerencias para avanzar</th>
     </tr>
     <tr>
       ${criteria.map(c=>{
@@ -1168,8 +1163,6 @@ function renderPFTable(){
       }).join('')}
       <td class="num" id="pf-sum-${cssSafe(st)}">${sum??'—'}</td>
       <td class="num" id="pf-grade-${cssSafe(st)}">${grade??'—'}</td>
-      <td class="pf-desc-cell" id="pf-desc-${cssSafe(st)}">${sum==null?'<span style="opacity:.5">Pendiente</span>':getDescriptorText(cfg.desc,sum)}</td>
-      <td class="pf-desc-cell" id="pf-next-${cssSafe(st)}">${sum==null?'<span style="opacity:.5">—</span>':getNextLevelSuggestion(cfg.desc,sum)}</td>
     </tr>`;
   });
   html+=`</tbody></table></div>
@@ -1199,12 +1192,8 @@ function updatePFScore(key,criteria,st,val){
   [cssSafe(st), cssSafe(key)+'-'+cssSafe(st)].forEach(id=>{
     const sumCell=document.getElementById('pf-sum-'+id);
     const gradeCell=document.getElementById('pf-grade-'+id);
-    const descCell=document.getElementById('pf-desc-'+id);
-    const nextCell=document.getElementById('pf-next-'+id);
     if(sumCell) sumCell.textContent = sum??'—';
     if(gradeCell) gradeCell.textContent = grade??'—';
-    if(descCell) descCell.innerHTML = sum==null?'<span style="opacity:.5">Pendiente</span>':getDescriptorText(cfg.desc,sum);
-    if(nextCell) nextCell.innerHTML = sum==null?'<span style="opacity:.5">—</span>':getNextLevelSuggestion(cfg.desc,sum);
   });
 }
 
