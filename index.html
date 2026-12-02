@@ -663,9 +663,13 @@ function parseFormatA(raw,filename){
 
   const headerRowData=raw[headerRow];
   const students=[];
+  const studentCols=[]; // columna real de cada estudiante (puede haber columnas vacías entre medio)
   for(let col=2;col<headerRowData.length;col++){
     const v=headerRowData[col];
-    if(v!==null&&v!==undefined&&String(v).trim()!=='') students.push(String(v).trim());
+    if(v!==null&&v!==undefined&&String(v).trim()!==''){
+      const name=String(v).replace(/\s+/g,' ').trim();
+      students.push(name); studentCols.push(col);
+    }
   }
   if(!students.length){showError('No se encontraron nombres de estudiantes.');return null}
 
@@ -691,7 +695,7 @@ function parseFormatA(raw,filename){
     if(isCriterion||!/evaluaci[oó]n/i.test(comp)){currentCriteria=comp;continue}
     const values={};
     for(let si=0;si<students.length;si++){
-      const v=row[2+si];
+      const v=row[studentCols[si]];
       if(v!=null&&v!==''){const n=parseFloat(v);if(!isNaN(n)) values[students[si]]=n}
     }
     if(Object.keys(values).length>0) records.push({area:currentArea,criteria:currentCriteria,eval:comp,values});
@@ -762,7 +766,7 @@ function parseFormatB(raw,filename){
 
   for(let i=headerRow+1;i<raw.length;i++){
     const row=raw[i]; if(!row) continue;
-    const name=row[0]!=null?String(row[0]).trim():'';
+    const name=row[0]!=null?String(row[0]).replace(/\s+/g,' ').trim():'';
     if(!name||name==='nan') continue;
     students.push(name);
     colMap.forEach(cm=>{
