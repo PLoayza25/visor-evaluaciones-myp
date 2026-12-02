@@ -144,6 +144,35 @@ tr:hover td{background:#f5f3ef}
 .pf-help summary{cursor:pointer;color:var(--accent);font-weight:600}
 .pf-help p{margin:6px 0 0;line-height:1.5}
 .pf-sync{font-size:12px;margin-top:6px;color:var(--muted)}
+.pd-sec{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:16px 20px;margin-bottom:16px}
+.pd-title{font-size:14px;font-weight:700;color:#1a1a1a;margin-bottom:2px}
+.pd-sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+.pd-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.pd-table th{background:#1a1a1a!important;color:#fff;font-weight:700;padding:7px 10px;text-align:left;position:static;white-space:normal}
+.pd-table td{padding:7px 10px;border-bottom:1px solid #e5e1dc;white-space:normal;vertical-align:top}
+.pd-table td.c,.pd-table th.c{text-align:center}
+.pd-names{font-size:12px;line-height:1.6}
+.pd-tag{display:inline-block;font-size:10.5px;font-weight:600;font-family:'IBM Plex Mono',monospace;padding:2px 7px;border-radius:10px;background:#fbeaea;color:#9b1c1c;margin:0 4px 4px 0}
+.pd-bar{display:inline-block;height:8px;background:#9b1c1c;border-radius:0 3px 3px 0;vertical-align:middle;margin-right:6px}
+.cf-head.pd-printhead{display:none}
+.pd-areahead{display:none;font-size:12px;font-weight:800;letter-spacing:.05em;color:#1a1a1a;border-bottom:2px solid #9b1c1c;padding-bottom:6px}
+.pd-areahead span{color:#9b1c1c}
+.pd-hrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pd-pbtn{font-size:11.5px;padding:4px 10px}
+.pd-mini{padding:1px 6px;font-size:11px;margin-left:4px;opacity:.6}
+.pd-strow:hover .pd-mini{opacity:1}
+@media print{
+  .cf-head.pd-printhead{display:flex}
+  .pd-area+.pd-area{break-before:page}
+  .pd-area+.pd-area .pd-areahead{display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.pd-one-area .pd-areahead{display:none!important}
+  body.pd-sub #pd-body>.stats-row,body.pd-sub #pd-body>.pd-sec:not(.pd-sel){display:none!important}
+  body.pd-one-area .pd-area:not(.pd-sel){display:none!important}
+  body.pd-one-area .pd-area{break-before:auto!important}
+  body.pd-one-row .pd-strow:not(.pd-sel){display:none!important}
+  .pd-sec{border:none;padding:0;margin-bottom:14px}
+  .pd-table th,.pd-tag,.pd-bar,.pd-printhead{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 .cf-sheet{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:22px 26px;margin-bottom:22px}
 .cf-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #9b1c1c;padding-bottom:10px;margin-bottom:14px}
 .cf-school{font-size:20px;font-weight:800;letter-spacing:.06em;color:#1a1a1a}
@@ -165,7 +194,8 @@ tr:hover td{background:#f5f3ef}
 @media print{
   .cf-sheet{border:none;border-radius:0;padding:0;margin:0 0 0;page-break-after:always;break-after:page}
   .cf-sheet:last-child{page-break-after:auto;break-after:auto}
-  body.print-cf .panel:not(#panel-califfinal){display:none!important}
+  body.print-only .panel:not(.print-target){display:none!important}
+  .pd-sec{break-inside:avoid}
   .cf-table th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .cf-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -265,6 +295,7 @@ tr:hover td{background:#f5f3ef}
     <button class="nav-btn" onclick="showPanel('frecuencia')">📊 Frecuencia de evaluaciones</button>
     <button class="nav-btn" onclick="showPanel('cobertura')">✅ Cobertura de criterios</button>
     <button class="nav-btn" onclick="showPanel('califfinal')">🎓 Calificación final</button>
+    <button class="nav-btn" onclick="showPanel('pendientes')">⏳ Evaluaciones pendientes</button>
     <div class="nav-section">Profesores</div>
     <button class="nav-btn" onclick="showPanel('puntajefinal')">✍️ Puntaje Final</button>
   </div>
@@ -403,6 +434,24 @@ tr:hover td{background:#f5f3ef}
     </div>
   </div>
   <div id="cf-body"></div>
+</div>
+
+<!-- EVALUACIONES PENDIENTES -->
+<div id="panel-pendientes" class="panel">
+  <div class="page-header no-print">
+    <div>
+      <div class="page-title">Evaluaciones pendientes</div>
+      <div class="page-sub">Criterios sin nota para un estudiante cuando otros compañeros sí fueron evaluados</div>
+    </div>
+    <div class="controls">
+      <select id="pd-area" onchange="renderPendientes()" style="font-size:13px;padding:7px 8px"></select>
+      <select id="pd-sem" onchange="renderPendientes()" style="font-size:13px;padding:7px 8px">
+        <option value="0">Ambos semestres</option><option value="1">1er Semestre</option><option value="2">2do Semestre</option>
+      </select>
+      <button class="btn no-print" onclick="printPanelOnly('panel-pendientes')">🖨️ Imprimir</button>
+    </div>
+  </div>
+  <div id="pd-body"></div>
 </div>
 
 <!-- PUNTAJE FINAL (profesores) -->
@@ -743,6 +792,7 @@ function showPanel(name){
   if(name==='puntajefinal') renderPuntajeFinal();
   if(name==='frecuencia') renderFrecuencia();
   if(name==='cobertura') renderCobertura();
+  if(name==='pendientes') renderPendientes();
   if(name==='califfinal'){ renderCalifFinal(); pfLoadFromServer().then(changed=>{ if(changed) renderCalifFinal(); }); }
 }
 
@@ -1524,14 +1574,132 @@ function handleImportScores(file){
 }
 
 // ════════════════════════════
+//  REPORTE: EVALUACIONES PENDIENTES
+//  Pendiente = registro (asignatura · semestre · evaluación · criterio)
+//  donde al menos un estudiante tiene nota y otro no.
+// ════════════════════════════
+// Imprime solo una sección, una asignatura o un estudiante del reporte de pendientes
+function printPD(el){
+  const sec=el.closest('.pd-sec');
+  const marks=[el,sec].filter(Boolean);
+  marks.forEach(x=>x.classList.add('pd-sel'));
+  const cls=['pd-sub'];
+  if(el.classList.contains('pd-area')) cls.push('pd-one-area');
+  if(el.classList.contains('pd-strow')) cls.push('pd-one-row');
+  document.body.classList.add(...cls);
+  const off=()=>{ document.body.classList.remove(...cls); marks.forEach(x=>x.classList.remove('pd-sel')); window.removeEventListener('afterprint',off); };
+  window.addEventListener('afterprint',off);
+  printPanelOnly('panel-pendientes');
+}
+
+function computePendientes(areaFilter,semFilter){
+  const items=[]; // {area,sem,eval,evalFull,criteria,missing:[st],total}
+  DATA.records.forEach(r=>{
+    if(areaFilter&&r.area!==areaFilter) return;
+    if(semFilter&&r.semester!==semFilter) return;
+    const evaluated=DATA.students.filter(st=>r.values[st]!=null);
+    if(!evaluated.length) return;
+    const missing=DATA.students.filter(st=>r.values[st]==null);
+    if(!missing.length) return;
+    items.push({area:r.area,sem:r.semester,eval:abbrevEval(r.eval),evalFull:r.eval,criteria:r.criteria,missing,total:DATA.students.length,done:evaluated.length});
+  });
+  const areaOrder=a=>{const i=MYP_ORDER.findIndex(x=>a.toLowerCase().includes(x.toLowerCase().slice(0,6)));return i<0?99:i;};
+  const evNum=e=>{const m=String(e).match(/\d+/);return m?Number(m[0]):999;};
+  items.sort((a,b)=>areaOrder(a.area)-areaOrder(b.area)||a.area.localeCompare(b.area)||a.sem-b.sem||evNum(a.eval)-evNum(b.eval)||a.criteria.localeCompare(b.criteria));
+  return items;
+}
+
+function renderPendientes(){
+  if(!DATA) return;
+  const selA=document.getElementById('pd-area');
+  const areas=[...new Set(DATA.records.map(r=>r.area))];
+  const prev=selA.value;
+  selA.innerHTML='<option value="">Todas las asignaturas</option>'+areas.map(a=>`<option value="${a.replace(/"/g,'&quot;')}">${a}</option>`).join('');
+  selA.value=areas.includes(prev)?prev:'';
+  const areaF=selA.value, semF=Number(document.getElementById('pd-sem').value)||0;
+  const items=computePendientes(areaF,semF);
+  const esc=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const letter=c=>String(c).split('.')[0].trim();
+  const semTxt=x=>x===2?'S2':'S1';
+
+  // Por estudiante
+  const byStudent={};
+  items.forEach(it=>it.missing.forEach(st=>{ (byStudent[st]=byStudent[st]||[]).push(it); }));
+  const nStudents=Object.keys(byStudent).length;
+  const nPend=items.reduce((t,it)=>t+it.missing.length,0);
+
+  // Por asignatura
+  const byArea={};
+  items.forEach(it=>{
+    const a=byArea[it.area]=byArea[it.area]||{students:new Set(),pend:0,evals:0};
+    it.missing.forEach(st=>a.students.add(st)); a.pend+=it.missing.length; a.evals++;
+  });
+
+  const ci=getCourseYear();
+  const filtTxt=(areaF||'Todas las asignaturas')+' · '+(semF?(semF===1?'1er Semestre':'2do Semestre'):'Ambos semestres');
+  let html=`<div class="cf-head pd-printhead">
+      <div><div class="cf-school">REDLAND <span>SCHOOL</span></div><div class="cf-sub">Programa de los Años Intermedios (PAI/MYP) · Evaluaciones pendientes</div></div>
+      <div class="cf-meta"><div><strong>Curso:</strong> ${ci.course||ci.fallback||'—'}</div><div><strong>Año:</strong> ${ci.year}</div><div>${filtTxt}</div><div style="color:#777">Emitido ${new Date().toLocaleDateString('es-CL')}</div></div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="label">Estudiantes con pendientes</div><div class="value red">${nStudents}</div></div>
+      <div class="stat-card"><div class="label">Evaluaciones pendientes</div><div class="value red">${nPend}</div></div>
+      <div class="stat-card"><div class="label">Estudiantes al día</div><div class="value blue">${DATA.students.length-nStudents}</div></div>
+    </div>`;
+
+  if(!items.length){
+    html+='<p style="color:var(--ok);padding:16px">✓ No hay evaluaciones pendientes con los filtros seleccionados.</p>';
+    document.getElementById('pd-body').innerHTML=html; return;
+  }
+
+  // 1) Por asignatura: estudiante · evaluación · criterio
+  html+=`<div class="pd-sec"><div class="pd-hrow"><div class="pd-title">1. Por asignatura</div><button class="btn no-print pd-pbtn" onclick="printPD(this.closest('.pd-sec'))">🖨️ Imprimir sección</button></div>
+    <div class="pd-sub">Detalle de cada estudiante con su evaluación y criterio pendientes.</div>`;
+  Object.entries(byArea).forEach(([a,v])=>{
+    const perSt={};
+    items.filter(it=>it.area===a).forEach(it=>it.missing.forEach(st=>{(perSt[st]=perSt[st]||[]).push(it);}));
+    const sts=Object.keys(perSt).sort((x,y)=>DATA.students.indexOf(x)-DATA.students.indexOf(y));
+    html+=`<div class="pd-area"><div class="pd-areahead">REDLAND <span>SCHOOL</span> · Evaluaciones pendientes · Curso ${ci.course||ci.fallback||'—'} · ${ci.year}</div><div class="pd-hrow" style="margin:14px 0 6px"><div style="font-size:13.5px"><strong style="color:#9b1c1c">${a}</strong>
+      <span style="color:var(--muted);font-size:12px">· ${v.students.size} de ${DATA.students.length} estudiantes con pendientes · ${v.pend} evaluación(es) sin nota</span></div><button class="btn no-print pd-pbtn" onclick="printPD(this.closest('.pd-area'))">🖨️ Imprimir asignatura</button></div>
+      <table class="pd-table" style="margin-bottom:6px"><thead><tr><th style="width:240px">Estudiante</th><th class="c" style="width:80px">Semestre</th><th style="width:90px">Evaluación</th><th>Criterio</th></tr></thead><tbody>
+      ${sts.map(st=>perSt[st].map((it,i)=>`<tr>${i===0?`<td rowspan="${perSt[st].length}"><strong>${st}</strong></td>`:''}
+        <td class="c">${semTxt(it.sem)}</td><td title="${esc(it.evalFull)}">${it.eval}</td><td>${it.criteria}</td></tr>`).join('')).join('')}
+      </tbody></table></div>`;
+  });
+  html+=`</div>`;
+
+  // 2) Por evaluación
+  html+=`<div class="pd-sec"><div class="pd-hrow"><div class="pd-title">2. Por evaluación</div><button class="btn no-print pd-pbtn" onclick="printPD(this.closest('.pd-sec'))">🖨️ Imprimir sección</button></div>
+    <div class="pd-sub">Cada evaluación y criterio con estudiantes sin nota (lista para enviar al profesor).</div>
+    <table class="pd-table"><thead><tr><th>Asignatura</th><th class="c">Semestre</th><th>Evaluación</th><th>Criterio</th><th class="c">Sin nota</th><th>Estudiantes</th></tr></thead><tbody>
+    ${items.map(it=>`<tr><td>${it.area}</td><td class="c">${semTxt(it.sem)}</td><td title="${esc(it.evalFull)}">${it.eval}</td><td>${it.criteria}</td>
+      <td class="c"><strong style="color:#9b1c1c">${it.missing.length}</strong> de ${it.total}</td>
+      <td class="pd-names">${it.missing.join(' · ')}</td></tr>`).join('')}
+    </tbody></table></div>`;
+
+  // 3) Por estudiante
+  const studs=Object.entries(byStudent).sort((a,b)=>b[1].length-a[1].length||DATA.students.indexOf(a[0])-DATA.students.indexOf(b[0]));
+  html+=`<div class="pd-sec"><div class="pd-hrow"><div class="pd-title">3. Por estudiante</div><button class="btn no-print pd-pbtn" onclick="printPD(this.closest('.pd-sec'))">🖨️ Imprimir sección</button></div>
+    <div class="pd-sub">Ordenado de mayor a menor cantidad de evaluaciones pendientes.</div>
+    <table class="pd-table"><thead><tr><th style="width:230px">Estudiante</th><th class="c" style="width:90px">Pendientes</th><th>Detalle</th></tr></thead><tbody>
+    ${studs.map(([st,its])=>`<tr class="pd-strow"><td><strong>${st}</strong> <button class="btn no-print pd-pbtn pd-mini" title="Imprimir solo este estudiante" onclick="printPD(this.closest('tr'))">🖨️</button></td><td class="c"><strong style="color:#9b1c1c">${its.length}</strong></td>
+      <td>${its.map(it=>`<span class="pd-tag" title="${esc(it.area+' · '+it.evalFull+' · '+it.criteria)}">${esc(it.area)} ${semTxt(it.sem)} ${it.eval} · ${letter(it.criteria)}</span>`).join('')}</td></tr>`).join('')}
+    </tbody></table></div>`;
+
+  document.getElementById('pd-body').innerHTML=html;
+}
+
+// ════════════════════════════
 //  REPORTE: CALIFICACIÓN FINAL POR ASIGNATURA
 // ════════════════════════════
-function printCalifFinal(){
-  document.body.classList.add('print-cf');
-  const off=()=>{ document.body.classList.remove('print-cf'); window.removeEventListener('afterprint',off); };
+function printPanelOnly(id){
+  const panel=document.getElementById(id);
+  document.body.classList.add('print-only'); panel.classList.add('print-target');
+  const off=()=>{ document.body.classList.remove('print-only'); panel.classList.remove('print-target'); window.removeEventListener('afterprint',off); };
   window.addEventListener('afterprint',off);
   window.print();
 }
+function printCalifFinal(){ printPanelOnly('panel-califfinal'); }
 function renderCalifFinal(){
   if(!DATA) return;
   const sel=document.getElementById('cf-subject');
