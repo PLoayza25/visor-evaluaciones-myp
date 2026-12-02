@@ -685,7 +685,10 @@ function parseFormatA(raw,filename){
     const comp=row[1]!=null?String(row[1]).trim():'';
     if(areaVal&&areaVal!=='nan') currentArea=areaVal;
     if(!comp||comp==='nan'||/MYP Assessment/i.test(comp)) continue;
-    if(!/evaluaci[oó]n/i.test(comp)){currentCriteria=comp;continue}
+    // Fila de criterio: empieza con letra + punto ("D. Evaluación", "C. Procesamiento y Evaluación").
+    // Fila de evaluación: el resto de las filas que mencionan "Evaluación" ("Evaluación 1"…)
+    const isCriterion=/^[A-Za-z]\s*[.)]\s*\S/.test(comp);
+    if(isCriterion||!/evaluaci[oó]n/i.test(comp)){currentCriteria=comp;continue}
     const values={};
     for(let si=0;si<students.length;si++){
       const v=row[2+si];
