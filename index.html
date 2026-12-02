@@ -143,6 +143,32 @@ tr:hover td{background:#f5f3ef}
 .pf-help{font-size:11.5px;color:var(--muted);margin:0 0 10px}
 .pf-help summary{cursor:pointer;color:var(--accent);font-weight:600}
 .pf-help p{margin:6px 0 0;line-height:1.5}
+.pf-sync{font-size:12px;margin-top:6px;color:var(--muted)}
+.cf-sheet{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:22px 26px;margin-bottom:22px}
+.cf-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #9b1c1c;padding-bottom:10px;margin-bottom:14px}
+.cf-school{font-size:20px;font-weight:800;letter-spacing:.06em;color:#1a1a1a}
+.cf-school span{color:#9b1c1c}
+.cf-sub{font-size:12px;color:#555;margin-top:2px}
+.cf-meta{text-align:right;font-size:12px;color:#1a1a1a;line-height:1.5}
+.cf-subject{font-size:15px;font-weight:700;color:#9b1c1c;margin:0 0 10px}
+.cf-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.cf-table th{background:#1a1a1a!important;color:#fff;font-weight:700;text-align:center;padding:7px 8px;white-space:normal;position:static}
+.cf-table th.cf-st{text-align:left}
+.cf-table td{padding:6px 8px;border-bottom:1px solid #e5e1dc;text-align:center}
+.cf-table td.cf-st{text-align:left;font-weight:600}
+.cf-table td.cf-grade{font-size:15px;font-weight:800;color:#1a1a1a}
+.cf-table tr.cf-pend td.cf-grade{font-size:11px;font-weight:600;color:#9b1c1c}
+.cf-table td.cf-grade.cf-lowg{color:#9b1c1c}
+.cf-summary{display:flex;gap:18px;font-size:12px;margin-top:10px;color:#333;flex-wrap:wrap}
+.cf-summary b{color:#9b1c1c}
+.cf-foot{font-size:10.5px;color:#777;margin-top:10px}
+@media print{
+  .cf-sheet{border:none;border-radius:0;padding:0;margin:0 0 0;page-break-after:always;break-after:page}
+  .cf-sheet:last-child{page-break-after:auto;break-after:auto}
+  body.print-cf .panel:not(#panel-califfinal){display:none!important}
+  .cf-table th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cf-head{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 
 .fq-card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:18px 20px;margin-bottom:18px}
 .fq-title{font-size:14px;font-weight:700;margin-bottom:2px}
@@ -238,6 +264,7 @@ tr:hover td{background:#f5f3ef}
     <div class="nav-section">Reportes</div>
     <button class="nav-btn" onclick="showPanel('frecuencia')">📊 Frecuencia de evaluaciones</button>
     <button class="nav-btn" onclick="showPanel('cobertura')">✅ Cobertura de criterios</button>
+    <button class="nav-btn" onclick="showPanel('califfinal')">🎓 Calificación final</button>
     <div class="nav-section">Profesores</div>
     <button class="nav-btn" onclick="showPanel('puntajefinal')">✍️ Puntaje Final</button>
   </div>
@@ -362,12 +389,29 @@ tr:hover td{background:#f5f3ef}
   <div id="freq-body"></div>
 </div>
 
+<!-- CALIFICACIÓN FINAL POR ASIGNATURA -->
+<div id="panel-califfinal" class="panel">
+  <div class="page-header no-print">
+    <div>
+      <div class="page-title">Calificación final por asignatura</div>
+      <div class="page-sub">Puntaje final por criterio, suma (0–32) y nota final MYP (1–7) de cada estudiante</div>
+    </div>
+    <div class="controls">
+      <select id="cf-subject" onchange="renderCalifFinal()" style="font-size:13px;padding:7px 8px"></select>
+      <button class="btn no-print" onclick="PF_SYNC.loadedFor=null;pfLoadFromServer(true).then(()=>renderCalifFinal())">⟳ Actualizar</button>
+      <button class="btn no-print" onclick="printCalifFinal()">🖨️ Imprimir</button>
+    </div>
+  </div>
+  <div id="cf-body"></div>
+</div>
+
 <!-- PUNTAJE FINAL (profesores) -->
 <div id="panel-puntajefinal" class="panel">
   <div class="page-header">
     <div>
       <div class="page-title">Puntaje Final por Criterio</div>
       <div class="page-sub">El profesor determina el puntaje que mejor representa el desempeño anual — no es un promedio</div>
+      <div id="pf-sync" class="pf-sync"></div>
     </div>
     <div class="controls">
       <button class="btn no-print" onclick="document.getElementById('pf-import-input').click()">📥 Importar puntajes</button>
@@ -699,6 +743,7 @@ function showPanel(name){
   if(name==='puntajefinal') renderPuntajeFinal();
   if(name==='frecuencia') renderFrecuencia();
   if(name==='cobertura') renderCobertura();
+  if(name==='califfinal'){ renderCalifFinal(); pfLoadFromServer().then(changed=>{ if(changed) renderCalifFinal(); }); }
 }
 
 // ════════════════════════════
@@ -711,29 +756,47 @@ function renderAsignatura(){
   const recs=DATA.records.filter(r=>r.area===area&&(!filterCrit||r.criteria===filterCrit));
   if(!recs.length){document.getElementById('table-asignatura').innerHTML='<p style="color:var(--muted);padding:20px">Sin datos.</p>';return}
 
-  const cols1=recs.filter(r=>r.semester===1).map(r=>({criteria:r.criteria,eval:abbrevEval(r.eval),rec:r}));
-  const cols2=recs.filter(r=>r.semester===2).map(r=>({criteria:r.criteria,eval:abbrevEval(r.eval),rec:r}));
-  const allCols=[...cols1,...cols2];
-  const hasBoth=cols1.length>0&&cols2.length>0;
+  // Columnas agrupadas por semestre → evaluación → criterio
+  const critList=getFullCriteria(area);
+  const critColor=c=>{const i=critList.indexOf(c);return i<0?'var(--ink)':PF_CRIT_COLORS[i%PF_CRIT_COLORS.length].header;};
+  const evNum=e=>{const m=String(e).match(/\d+/);return m?Number(m[0]):9999;};
+  const critIdx=c=>{const i=critList.indexOf(c);return i<0?999:i;};
+  function buildGroups(sem){
+    const order=[];const byEv={};
+    recs.filter(r=>r.semester===sem).forEach(r=>{
+      const ev=abbrevEval(r.eval);
+      if(!byEv[ev]){byEv[ev]={eval:ev,full:r.eval,cols:[]};order.push(ev);}
+      byEv[ev].cols.push({criteria:r.criteria,eval:ev,rec:r});
+    });
+    order.sort((a,b)=>(evNum(a)-evNum(b))||(order.indexOf(a)-order.indexOf(b)));
+    return order.map(ev=>{const g=byEv[ev];g.cols.sort((a,b)=>critIdx(a.criteria)-critIdx(b.criteria));return g;});
+  }
+  const groups1=buildGroups(1), groups2=buildGroups(2);
+  const groups=[...groups1,...groups2];
+  const allCols=[];
+  groups.forEach(g=>g.cols.forEach((c,i)=>allCols.push({...c,first:i===0})));
+  const n1=groups1.reduce((t,g)=>t+g.cols.length,0), n2=groups2.reduce((t,g)=>t+g.cols.length,0);
+  const hasBoth=n1>0&&n2>0;
+  const sep='border-left:1.5px solid #9a948c;';
 
   let html=`<div class="table-wrap"><table><thead>`;
   if(hasBoth){
     html+=`<tr>
-      <th rowspan="2" style="vertical-align:bottom">Estudiante</th>
-      ${cols1.length?`<th colspan="${cols1.length}" style="text-align:center;background:#1a1a1a;color:#fff">1er Semestre</th>`:''}
-      ${cols2.length?`<th colspan="${cols2.length}" style="text-align:center;background:#1a1a1a;color:#fff">2do Semestre</th>`:''}
+      <th rowspan="3" style="vertical-align:bottom">Estudiante</th>
+      <th colspan="${n1}" style="text-align:center;background:#1a1a1a;color:#fff">1er Semestre</th>
+      <th colspan="${n2}" style="text-align:center;background:#1a1a1a;color:#fff;${sep}">2do Semestre</th>
     </tr><tr>`;
-    allCols.forEach(c=>{html+=`<th title="${c.criteria} · ${c.rec.eval}">${c.criteria.split('.')[0]} ${c.eval}</th>`});
-    html+=`</tr>`;
   }else{
-    html+=`<tr><th>Estudiante</th>`;
-    allCols.forEach(c=>{html+=`<th title="${c.criteria} · ${c.rec.eval}">${c.criteria.split('.')[0]} ${c.eval}</th>`});
-    html+=`</tr>`;
+    html+=`<tr><th rowspan="2" style="vertical-align:bottom">Estudiante</th>`;
   }
+  groups.forEach(g=>{html+=`<th colspan="${g.cols.length}" title="${g.full}" style="text-align:center;${sep}">${g.eval}</th>`});
+  html+=`</tr><tr>`;
+  allCols.forEach(c=>{html+=`<th title="${c.criteria} · ${c.rec.eval}" style="text-align:center;color:${critColor(c.criteria)};${c.first?sep:''}">${c.criteria.split('.')[0]}</th>`});
+  html+=`</tr>`;
   html+=`</thead><tbody>`;
   DATA.students.forEach(st=>{
     html+=`<tr><td class="bold">${st}</td>`;
-    allCols.forEach(c=>{html+=scoreCell(c.rec.values[st]??null)});
+    allCols.forEach(c=>{let cell=scoreCell(c.rec.values[st]??null); if(c.first) cell=cell.replace('<td ','<td style="'+sep+'" '); html+=cell;});
     html+=`</tr>`;
   });
   html+=`</tbody></table></div>`;
@@ -918,6 +981,174 @@ function saveFinalScores(){
   try{ localStorage.setItem('visorMYP_finalScores_v1', JSON.stringify(FINAL_SCORES)); }catch(e){}
 }
 let FINAL_SCORES = loadFinalScores();
+
+// Curso y año del Excel cargado (fila "Curso…"/título o nombre de archivo; si no hay año, el actual).
+// course = null si no se reconoce (se puede fijar a mano con DATA.courseOverride).
+function getCourseYear(){
+  if(!DATA) return {course:null,year:String(new Date().getFullYear()),fallback:''};
+  const clean=t=>String(t||'').replace(/informe\s+de\s+competencias/ig,'').replace(/\bcurso\b\s*:?/ig,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
+  const re=/(?<![\w])(\d{1,2})\s*(?:°|º|o|vo|mo|to|ro|do|er)?\s*(?:b[aá]sico|medio|a[nñ]o)?\s*[-\s]?\s*([A-Fa-f])(?![A-Za-zÁ-ú])/i;
+  let course=DATA.courseOverride||null;
+  if(!course){
+    for(const src of [DATA.title,DATA.filename]){
+      const m=clean(src).match(re);
+      if(m){ course=m[1]+'°'+m[2].toUpperCase(); break; }
+    }
+  }
+  const yearM=(String(DATA.period||'')+' '+String(DATA.title||'')+' '+String(DATA.filename||'')).match(/\b(20\d{2})\b/);
+  return {course, year:yearM?yearM[1]:String(new Date().getFullYear()), fallback:clean(DATA.title)};
+}
+
+// ════════════════════════════════════════════════════════════
+//  REGISTRO CENTRAL (Google Sheets vía Apps Script, JSONP)
+//  Cada puntaje se guarda en la planilla; el navegador sólo
+//  mantiene una copia y una cola de cambios pendientes.
+// ════════════════════════════════════════════════════════════
+const PF_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbz_27BhfS4QJOUQYKHTOW9mrOsfnPk1UafJgO5YA0LaOe2gZ0cvJ5jadqhPUNrwNC_vLw/exec'; 
+const PF_QUEUE_KEY = 'visorMYP_pfQueue_v1';
+const PF_SYNC = {loadedFor:null, loading:false, inflight:false, timer:null, retry:null, state:'idle', lastSaved:null, error:'', passes:{}};
+let PF_QUEUE = (function(){ try{ return JSON.parse(localStorage.getItem(PF_QUEUE_KEY)||'[]'); }catch(e){ return []; } })();
+function pfSaveQueue(){ try{ localStorage.setItem(PF_QUEUE_KEY, JSON.stringify(PF_QUEUE)); }catch(e){} }
+
+function pfJsonp(params){
+  return new Promise((resolve,reject)=>{
+    const cb='pfcb_'+Date.now()+'_'+Math.floor(Math.random()*1e6);
+    const qs=Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+    const sc=document.createElement('script');
+    let done=false;
+    const finish=()=>{ done=true; clearTimeout(t); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } sc.remove(); };
+    const t=setTimeout(()=>{ if(!done){ finish(); reject(new Error('Tiempo de espera agotado')); } },20000);
+    window[cb]=data=>{ finish(); if(data&&data.ok) resolve(data); else reject(new Error((data&&data.error)||'Respuesta inválida')); };
+    sc.onerror=()=>{ if(!done){ finish(); reject(new Error('Sin conexión con el registro central')); } };
+    sc.src=PF_SHEETS_URL+(PF_SHEETS_URL.includes('?')?'&':'?')+qs+'&callback='+cb;
+    document.body.appendChild(sc);
+  });
+}
+
+function pfCourseKey(){ const ci=getCourseYear(); return ci.course? ci.year+'|'+ci.course : null; }
+
+// Indicador de estado (en el encabezado del panel Puntaje Final)
+function pfRenderSync(){
+  const el=document.getElementById('pf-sync');
+  if(!el) return;
+  const ci=getCourseYear();
+  const courseTxt=ci.course?`Curso <strong>${ci.course}</strong> · ${ci.year}`:'<span style="color:var(--danger)">Curso no detectado</span>';
+  let st='';
+  const waitingPass=PF_QUEUE.filter(q=>!pfPassFor(q.s)).length;
+  if(!PF_SHEETS_URL) st='<span style="color:var(--warn)">● Solo en este navegador (registro central no configurado)</span>';
+  else if(PF_SYNC.loading) st='<span style="color:var(--muted)">⟳ Cargando puntajes…</span>';
+  else if(PF_SYNC.inflight||(PF_QUEUE.length&&PF_SYNC.timer)) st='<span style="color:var(--muted)">⟳ Guardando…</span>';
+  else if(PF_SYNC.state==='error') st=`<span style="color:var(--danger)" title="${String(PF_SYNC.error).replace(/"/g,'&quot;')}">● Sin conexión — ${PF_QUEUE.length} cambio(s) pendiente(s), reintentando</span>`;
+  else if(waitingPass&&!pfCurrent&&!pfCoord) st=`<span style="color:var(--warn)">● ${waitingPass} cambio(s) por sincronizar — ingresa con la clave de la asignatura o de coordinador</span>`;
+  else if(PF_SYNC.lastSaved) st=`<span style="color:var(--ok)">✓ Guardado ${PF_SYNC.lastSaved}</span>`;
+  else if(PF_SYNC.loadedFor) st='<span style="color:var(--ok)">✓ Sincronizado con el registro central</span>';
+  el.innerHTML=courseTxt+(st?' &nbsp;·&nbsp; '+st:'');
+}
+
+function pfPassFor(subjectKey){ return PF_SYNC.passes._coord || PF_SYNC.passes[subjectKey] || null; }
+
+// Aplica un puntaje al objeto local
+function pfSetLocal(s,k,e,p){
+  if(!FINAL_SCORES[s]) FINAL_SCORES[s]={};
+  if(!FINAL_SCORES[s][k]) FINAL_SCORES[s][k]={};
+  if(p===''||p==null) delete FINAL_SCORES[s][k][e]; else FINAL_SCORES[s][k][e]=Number(p);
+}
+
+// Trae los puntajes del curso desde la planilla (y sube los que sólo existen en este navegador)
+function pfLoadFromServer(force){
+  const key=pfCourseKey();
+  if(!PF_SHEETS_URL||!key){ pfRenderSync(); return Promise.resolve(false); }
+  if(PF_SYNC.loading) return Promise.resolve(false);
+  if(PF_SYNC.loadedFor===key&&!force){ pfRenderSync(); return Promise.resolve(false); }
+  const ci=getCourseYear();
+  PF_SYNC.loading=true; pfRenderSync();
+  return pfJsonp({action:'load',year:ci.year,course:ci.course}).then(data=>{
+    const onServer={};
+    data.scores.forEach(r=>{ onServer[r.s+'\u0001'+r.k+'\u0001'+r.e]=1; });
+    // Puntajes de este curso que sólo están en este navegador → se suben
+    const students=new Set(DATA.students);
+    Object.entries(FINAL_SCORES).forEach(([s,byC])=>Object.entries(byC||{}).forEach(([k,byE])=>Object.entries(byE||{}).forEach(([e,p])=>{
+      if(students.has(e)&&p!=null&&p!==''&&!onServer[s+'\u0001'+k+'\u0001'+e]) pfEnqueue(s,k,e,p,true);
+    })));
+    // El registro central manda…
+    data.scores.forEach(r=>pfSetLocal(r.s,r.k,r.e,r.p));
+    // …salvo los cambios locales todavía no enviados
+    PF_QUEUE.filter(q=>q.year===ci.year&&q.course===ci.course).forEach(q=>pfSetLocal(q.s,q.k,q.e,q.p));
+    saveFinalScores();
+    PF_SYNC.loadedFor=key; PF_SYNC.state='idle'; PF_SYNC.error='';
+    return true;
+  }).catch(err=>{
+    PF_SYNC.state='error'; PF_SYNC.error=err.message;
+    return false;
+  }).finally(()=>{
+    PF_SYNC.loading=false; pfRenderSync(); pfScheduleFlush(300);
+  });
+}
+
+function pfEnqueue(s,k,e,p,noSchedule){
+  const ci=getCourseYear();
+  if(!PF_SHEETS_URL||!ci.course) return;
+  const val=(p===''||p==null)?'':Number(p);
+  const i=PF_QUEUE.findIndex(q=>q.year===ci.year&&q.course===ci.course&&q.s===s&&q.k===k&&q.e===e);
+  const item={year:ci.year,course:ci.course,s,k,e,p:val};
+  if(i>=0) PF_QUEUE[i]=item; else PF_QUEUE.push(item);
+  pfSaveQueue();
+  if(!noSchedule) pfScheduleFlush(700);
+}
+
+function pfScheduleFlush(ms){
+  if(!PF_SHEETS_URL) return;
+  clearTimeout(PF_SYNC.timer);
+  PF_SYNC.timer=setTimeout(()=>{ PF_SYNC.timer=null; pfFlush(); }, ms);
+  pfRenderSync();
+}
+
+function pfFlush(){
+  if(!PF_SHEETS_URL||PF_SYNC.inflight) return;
+  clearTimeout(PF_SYNC.retry);
+  // Un envío = mismo año+curso+clave, máx. 20 puntajes
+  const ready=PF_QUEUE.filter(q=>pfPassFor(q.s));
+  if(!ready.length){ pfRenderSync(); return; }
+  const first=ready[0], pass=pfPassFor(first.s);
+  const batch=ready.filter(q=>q.year===first.year&&q.course===first.course&&pfPassFor(q.s)===pass).slice(0,20);
+  PF_SYNC.inflight=true; pfRenderSync();
+  pfJsonp({action:'save',year:first.year,course:first.course,pass,items:JSON.stringify(batch.map(q=>({s:q.s,k:q.k,e:q.e,p:q.p})))})
+    .then(()=>{
+      // Quita lo enviado (si no cambió mientras tanto)
+      PF_QUEUE=PF_QUEUE.filter(q=>!batch.some(b=>b.year===q.year&&b.course===q.course&&b.s===q.s&&b.k===q.k&&b.e===q.e&&b.p===q.p));
+      pfSaveQueue();
+      PF_SYNC.state='idle'; PF_SYNC.error='';
+      PF_SYNC.lastSaved=new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+      PF_SYNC.inflight=false;
+      if(PF_QUEUE.some(q=>pfPassFor(q.s))) pfFlush(); else pfRenderSync();
+    })
+    .catch(err=>{
+      PF_SYNC.inflight=false; PF_SYNC.state='error'; PF_SYNC.error=err.message;
+      pfRenderSync();
+      if(/clave/i.test(err.message)){ alert('El registro central rechazó la clave: '+err.message); return; }
+      PF_SYNC.retry=setTimeout(pfFlush,10000);
+    });
+}
+window.addEventListener('online',()=>pfFlush());
+window.addEventListener('beforeunload',e=>{ if(PF_SHEETS_URL&&PF_QUEUE.some(q=>pfPassFor(q.s))){ e.preventDefault(); e.returnValue=''; } });
+
+// Campo para fijar el curso a mano cuando el Excel no lo trae
+function pfCourseMissingCard(){
+  return `<div class="pf-login-card" style="max-width:520px">
+    <label>No se pudo detectar el curso en el Excel cargado</label>
+    <p class="pf-hint" style="margin-top:0">Para que los puntajes se guarden en el curso correcto, escribe el curso tal como aparece en los demás archivos (por ejemplo <strong>6°A</strong>).</p>
+    <input type="text" id="pf-course-input" placeholder="6°A" style="width:100%;margin-bottom:12px;padding:9px 10px;font-size:13px" onkeydown="if(event.key==='Enter')pfSetCourse()">
+    <button class="btn btn-primary" style="width:100%" onclick="pfSetCourse()">Usar este curso</button>
+  </div>`;
+}
+function pfSetCourse(){
+  const raw=document.getElementById('pf-course-input').value.trim();
+  const m=raw.match(/^(\d{1,2})\s*[°º]?\s*([A-Fa-f])$/);
+  if(!m){ alert('Escribe el curso como número y letra, por ejemplo 6°A.'); return; }
+  DATA.courseOverride=m[1]+'°'+m[2].toUpperCase();
+  PF_SYNC.loadedFor=null;
+  renderPuntajeFinal();
+}
 let pfCurrent = null; // {key, area, cfg} de la asignatura actualmente desbloqueada en este panel
 const COORD_PASSWORD = 'coor2026'; // clave de coordinador (vista por alumno)
 let pfCoord = null;   // {student} cuando el coordinador está en la vista por alumno
@@ -967,9 +1198,12 @@ function getSubjectsInData(){
 
 function renderPuntajeFinal(){
   if(!DATA) return;
+  const body=document.getElementById('pf-body');
+  pfRenderSync();
+  if(PF_SHEETS_URL&&!getCourseYear().course){ body.innerHTML=pfCourseMissingCard(); return; }
+  pfLoadFromServer().then(changed=>{ if(changed) pfRerender(); });
   if(pfCurrent){ renderPFTable(); return; }
   if(pfCoord){ renderPFStudent(); return; }
-  const body=document.getElementById('pf-body');
   const subjects=getSubjectsInData();
   if(!subjects.length){
     body.innerHTML='<p style="color:var(--muted);padding:20px">No se detectaron asignaturas reconocidas en los datos cargados.</p>';
@@ -994,6 +1228,17 @@ function renderPuntajeFinal(){
     </div>`;
 }
 
+function pfRerender(){
+  const pfPanel=document.getElementById('panel-puntajefinal');
+  if(pfPanel&&pfPanel.classList.contains('active')){
+    const a=document.activeElement;
+    if(a&&a.classList&&a.classList.contains('pf-score-input')) return; // no interrumpir a quien está escribiendo
+    if(pfCurrent) renderPFTable(); else if(pfCoord) renderPFStudent();
+  }
+  const cf=document.getElementById('panel-califfinal');
+  if(cf&&cf.classList.contains('active')) renderCalifFinal();
+}
+
 function tryUnlockCoord(){
   const pass=document.getElementById('pf-coord-password').value;
   if(pass!==COORD_PASSWORD){
@@ -1001,8 +1246,10 @@ function tryUnlockCoord(){
     err.style.display='block'; err.textContent='Clave incorrecta.';
     return;
   }
+  PF_SYNC.passes._coord=pass;
   pfCoord={student:DATA.students[0]};
   renderPFStudent();
+  pfScheduleFlush(200);
 }
 function lockCoord(){ pfCoord=null; renderPuntajeFinal(); }
 function pfStudentStep(d){
@@ -1086,8 +1333,10 @@ function tryUnlockSubject(){
     err.style.display='block'; err.textContent='Clave incorrecta.';
     return;
   }
+  PF_SYNC.passes[key]=pass;
   pfCurrent={key,area,cfg};
   renderPFTable();
+  pfScheduleFlush(200);
 }
 
 function lockSubject(){
@@ -1214,6 +1463,7 @@ function updatePFScore(key,criteria,st,val){
     FINAL_SCORES[key][criteria][st]=n;
   }
   saveFinalScores();
+  pfEnqueue(key,criteria,st,FINAL_SCORES[key][criteria][st]??'');
   const cfg=SUBJECT_CONFIG.find(c=>c.key===key);
   const subj=getSubjectsInData().find(x=>x.cfg.key===key);
   if(!cfg||!subj) return;
@@ -1259,8 +1509,10 @@ function handleImportScores(file){
       Object.entries(payload.scores).forEach(([crit,studMap])=>{
         if(!FINAL_SCORES[payload.subjectKey][crit]) FINAL_SCORES[payload.subjectKey][crit]={};
         Object.assign(FINAL_SCORES[payload.subjectKey][crit], studMap);
+        Object.entries(studMap).forEach(([st,v])=>{ if(DATA&&DATA.students.includes(st)) pfEnqueue(payload.subjectKey,crit,st,v,true); });
       });
       saveFinalScores();
+      pfScheduleFlush(300);
       alert('Puntajes de "'+(payload.label||payload.subjectKey)+'" importados correctamente.');
       if(pfCurrent && pfCurrent.key===payload.subjectKey) renderPFTable();
       else if(pfCoord) renderPFStudent();
@@ -1269,6 +1521,70 @@ function handleImportScores(file){
     }
   };
   reader.readAsText(file);
+}
+
+// ════════════════════════════
+//  REPORTE: CALIFICACIÓN FINAL POR ASIGNATURA
+// ════════════════════════════
+function printCalifFinal(){
+  document.body.classList.add('print-cf');
+  const off=()=>{ document.body.classList.remove('print-cf'); window.removeEventListener('afterprint',off); };
+  window.addEventListener('afterprint',off);
+  window.print();
+}
+function renderCalifFinal(){
+  if(!DATA) return;
+  const sel=document.getElementById('cf-subject');
+  const subjects=getSubjectsInData();
+  const prev=sel.value;
+  sel.innerHTML=`<option value="__all">Todas las asignaturas</option>`+subjects.map(x=>`<option value="${x.cfg.key}">${x.cfg.label}</option>`).join('');
+  sel.value=subjects.some(x=>x.cfg.key===prev)||prev==='__all'?prev:'__all';
+  const list=sel.value==='__all'?subjects:subjects.filter(x=>x.cfg.key===sel.value);
+  const body=document.getElementById('cf-body');
+  if(!list.length){ body.innerHTML='<p style="color:var(--muted);padding:20px">No se detectaron asignaturas reconocidas en los datos cargados.</p>'; return; }
+  const ci=getCourseYear();
+  const today=new Date().toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric'});
+  let syncNote='';
+  if(!PF_SHEETS_URL) syncNote='Puntajes tomados de este navegador (registro central no configurado).';
+  else if(PF_SYNC.state==='error') syncNote='⚠️ No se pudo conectar con el registro central; se muestran los puntajes guardados en este navegador.';
+  let html=syncNote?`<p class="pf-hint no-print" style="margin:0 0 12px">${syncNote}</p>`:'';
+  list.forEach(({area,cfg})=>{
+    const criteria=getFullCriteria(area);
+    const key=cfg.key;
+    let done=0, low=0, rows='';
+    DATA.students.forEach((st,i)=>{
+      const sum=computeSum(key,criteria,st);
+      const grade=sum!=null?sumToGrade(sum):null;
+      if(grade!=null){ done++; if(grade<4) low++; }
+      rows+=`<tr class="${grade==null?'cf-pend':''}">
+        <td style="color:#888;width:28px">${i+1}</td>
+        <td class="cf-st">${st}</td>
+        ${criteria.map(c=>{const v=FINAL_SCORES[key]&&FINAL_SCORES[key][c]?FINAL_SCORES[key][c][st]:null;
+          return v==null?'<td class="na">—</td>':`<td class="num${v<4?' low':''}">${v}</td>`;}).join('')}
+        <td class="num">${sum??'—'}</td>
+        <td class="cf-grade${grade!=null&&grade<4?' cf-lowg':''}">${grade??'Pendiente'}</td>
+      </tr>`;
+    });
+    html+=`<div class="cf-sheet">
+      <div class="cf-head">
+        <div><div class="cf-school">REDLAND <span>SCHOOL</span></div><div class="cf-sub">Programa de los Años Intermedios (PAI/MYP) · Calificación final</div></div>
+        <div class="cf-meta"><div><strong>Curso:</strong> ${ci.course||ci.fallback||'—'}</div><div><strong>Año:</strong> ${ci.year}</div><div style="color:#777">Emitido ${today}</div></div>
+      </div>
+      <div class="cf-subject">${cfg.label}${area!==cfg.label?` <span style="font-weight:400;color:#777;font-size:12px">· ${area}</span>`:''}</div>
+      <table class="cf-table"><thead><tr>
+        <th>N°</th><th class="cf-st">Estudiante</th>
+        ${criteria.map(c=>`<th title="${c.replace(/"/g,'&quot;')}">${c}</th>`).join('')}
+        <th>Suma<br><span style="font-weight:400;font-size:10px">(0–32)</span></th><th>Nota<br><span style="font-weight:400;font-size:10px">(1–7)</span></th>
+      </tr></thead><tbody>${rows}</tbody></table>
+      <div class="cf-summary">
+        <span><b>${done}</b> de ${DATA.students.length} con calificación</span>
+        <span><b>${DATA.students.length-done}</b> pendiente(s)</span>
+        <span><b>${low}</b> con nota menor a 4</span>
+      </div>
+      <div class="cf-foot">Nota final según la tabla de conversión IB: suma de los puntajes finales por criterio (0–8 cada uno). "Pendiente" indica que falta al menos un puntaje final.</div>
+    </div>`;
+  });
+  body.innerHTML=html;
 }
 
 // ════════════════════════════
@@ -1470,17 +1786,9 @@ function buildReportCard(st,forPrint,layout){
   });
 
   // Curso y año (se leen del Excel: fila "Curso…" y año del periodo/archivo; si no hay año, el actual)
-  const courseTxt=(function(){
-    const clean=t=>String(t||'').replace(/informe\s+de\s+competencias/ig,'').replace(/\bcurso\b\s*:?/ig,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
-    const re=/(?<![\w])(\d{1,2})\s*(?:°|º|o|vo|mo|to|ro|do|er)?\s*(?:b[aá]sico|medio|a[nñ]o)?\s*[-\s]?\s*([A-Fa-f])(?![A-Za-zÁ-ú])/i;
-    for(const src of [DATA.title,DATA.filename]){
-      const c=clean(src), m=c.match(re);
-      if(m) return m[1]+'°'+m[2].toUpperCase();
-    }
-    return clean(DATA.title);
-  })();
-  const yearM=(String(DATA.period||'')+' '+String(DATA.title||'')+' '+String(DATA.filename||'')).match(/\b(20\d{2})\b/);
-  const yearTxt=yearM?yearM[1]:String(new Date().getFullYear());
+  const _cy=getCourseYear();
+  const courseTxt=_cy.course||_cy.fallback;
+  const yearTxt=_cy.year;
   const IBnameFs=forPrint?'11px':'15.4px';
   const nameSpans=`<span style="font-size:${IBnameFs}"><strong>Nombre:</strong>&nbsp;&nbsp;${st}</span>
     <span style="font-size:${IBnameFs}"><strong>Curso:</strong>&nbsp;&nbsp;${courseTxt||'—'}</span>
