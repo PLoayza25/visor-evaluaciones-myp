@@ -1403,7 +1403,8 @@ function buildAreaCriteriaScoreMap(area){
     const ev=abbrevEval(r.eval);
     Object.entries(r.values).forEach(([st,v])=>{
       if(!byCrit[r.criteria][st]) byCrit[r.criteria][st]={1:{},2:{}};
-      byCrit[r.criteria][st][r.semester][ev]=v;
+      // lista: una misma evaluación puede tener más de una columna para el mismo criterio
+      (byCrit[r.criteria][st][r.semester][ev]=byCrit[r.criteria][st][r.semester][ev]||[]).push(v);
     });
   });
   return byCrit;
@@ -1429,11 +1430,10 @@ function pfEvalNames(){
 // Celda de un criterio: puntajes del año como etiquetas + casilla de puntaje final
 function pfCritCell(key,c,st,col,m1,m2,evals1,evals2,hasBoth,names,critLabel){
   const escA=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-  const chips=(m,evs,sem)=>evs.filter(ev=>m[ev]!=null).map(ev=>{
-    const v=m[ev];
-    const tip=(hasBoth?'S'+sem+' · ':'')+(names[sem][ev]||ev)+': '+v;
+  const chips=(m,evs,sem)=>evs.filter(ev=>m[ev]&&m[ev].length).map(ev=>m[ev].map((v,i)=>{
+    const tip=(hasBoth?'S'+sem+' · ':'')+(names[sem][ev]||ev)+(m[ev].length>1?' ('+(i+1)+'/'+m[ev].length+')':'')+': '+v;
     return `<span class="pf-chip${v<4?' low':''}" style="${v<4?'':'background:'+col.tint+';color:'+col.header}" title="${escA(tip)}">${v}</span>`;
-  }).join('');
+  }).join('')).join('');
   const c1=chips(m1,evals1,1), c2=chips(m2,evals2,2);
   const inner=(c1+c2)||'<span class="pf-none">Sin registros</span>';
   const v=FINAL_SCORES[key][c][st];
