@@ -99,7 +99,7 @@ tr:hover td{background:#f5f3ef}
 #upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px 20px;background:var(--bg)}
 .upload-logo{font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:48px}
 .upload-logo span{color:var(--accent)}
-.upload-card{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:44px;max-width:560px;width:100%;text-align:center}
+.upload-card{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:44px;max-width:680px;width:100%;text-align:center}
 .upload-card h1{font-size:20px;font-weight:600;margin-bottom:8px}
 .upload-card p{color:var(--muted);font-size:13px;line-height:1.7;margin-bottom:24px}
 .sem-upload-row{display:flex;gap:12px;margin-bottom:16px}
@@ -109,6 +109,21 @@ tr:hover td{background:#f5f3ef}
 .upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .upload-zone-label{font-size:13px;color:var(--muted);word-break:break-word}
 .upload-zone-label strong{color:var(--ink);font-weight:600;display:block;margin-bottom:2px}
+#zone-multi{margin-bottom:14px}
+#file-list{margin-bottom:16px;text-align:left}
+.fl-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.fl-table th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:6px 6px;border-bottom:1px solid var(--rule);font-weight:600}
+.fl-table td{padding:6px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.fl-table input,.fl-table select{font-size:12.5px;padding:5px 6px;width:100%}
+.fl-table tr.fl-bad td{background:#fdf1f1}
+.fl-name{word-break:break-word;max-width:260px}
+.fl-x{background:none;border:none;cursor:pointer;color:var(--muted);font-size:15px}
+.fl-x:hover{color:var(--danger)}
+.fl-msg{font-size:12px;color:var(--danger);margin-top:8px}
+.fl-sum{font-size:12px;color:var(--muted);margin-top:8px}
+.sb-course{margin-top:10px}
+.sb-course label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;opacity:.6;margin-bottom:4px}
+.sb-course select{width:100%;font-size:14px;font-weight:600;padding:6px 8px;background:#2a2622;color:#fff;border:1px solid #4a443d;border-radius:6px}
 .upload-note{font-size:11px;color:var(--muted);opacity:.6}
 .upload-error{background:var(--badge-low);border:1px solid #f5c6c6;color:var(--danger);font-size:12px;padding:10px 14px;border-radius:6px;margin-top:12px;display:none;text-align:left}
 #btn-continue{transition:opacity .2s}
@@ -245,30 +260,23 @@ tr:hover td{background:#f5f3ef}
   <div class="upload-logo">Visor <span>MYP</span> · Evaluaciones</div>
   <div class="upload-card">
     <div style="font-size:44px;margin-bottom:14px;opacity:.7">📊</div>
-    <h1>Cargar planilla(s) de evaluaciones</h1>
-    <p>Sube el archivo del 1er semestre, el del 2do semestre, o ambos — cada uno es independiente y opcional.<br>
-    Si subes los dos, el informe mostrará los resultados en dos columnas.</p>
+    <h1>Cargar planillas de evaluaciones</h1>
+    <p>Sube los Excel de uno o varios cursos (por ejemplo 5°A, 5°B, 6°A y 6°B), del 1er semestre, del 2do o de ambos.<br>
+    El visor detecta el curso y el semestre de cada archivo; revísalos antes de continuar.</p>
 
-    <div class="sem-upload-row">
-      <div class="upload-zone" id="zone-1">
-        <input type="file" id="file-input-1" accept=".xls,.xlsx" />
-        <div class="upload-zone-label" id="label-1">
-          <strong>1er Semestre</strong>
-          <span style="font-size:11px;opacity:.6">Clic o arrastra el archivo</span>
-        </div>
-      </div>
-      <div class="upload-zone" id="zone-2">
-        <input type="file" id="file-input-2" accept=".xls,.xlsx" />
-        <div class="upload-zone-label" id="label-2">
-          <strong>2do Semestre</strong>
-          <span style="font-size:11px;opacity:.6">Clic o arrastra el archivo</span>
-        </div>
+    <div class="upload-zone" id="zone-multi">
+      <input type="file" id="file-input-multi" accept=".xls,.xlsx" multiple />
+      <div class="upload-zone-label">
+        <strong>Clic o arrastra uno o varios archivos</strong>
+        <span style="font-size:11px;opacity:.6">.xls o .xlsx</span>
       </div>
     </div>
 
+    <div id="file-list"></div>
+
     <button class="btn btn-primary" id="btn-continue" style="width:100%;opacity:.4;pointer-events:none" onclick="continueToApp()">Continuar →</button>
 
-    <div class="upload-note" style="margin-top:14px">Estructura esperada: fila de encabezado con nombres · col A = Área · col B = Criterio/Evaluación. Si subes ambos semestres, los nombres de alumnos y de asignaturas deben coincidir entre los dos archivos para combinarse correctamente.</div>
+    <div class="upload-note" style="margin-top:14px">Estructura esperada: fila de encabezado con nombres · col A = Área · col B = Criterio/Evaluación. Para combinar los dos semestres de un curso, los nombres de alumnos y de asignaturas deben coincidir entre ambos archivos.</div>
     <div class="upload-error" id="upload-error"></div>
   </div>
 </div>
@@ -282,7 +290,11 @@ tr:hover td{background:#f5f3ef}
   <div class="logo">
     <h1 id="sb-title">MYP</h1>
     <p id="sb-meta">—</p>
-    <span class="logo-reset no-print" onclick="resetApp()">↩ Cargar otro archivo</span>
+    <div class="sb-course no-print" id="sb-course-wrap" style="display:none">
+      <label for="sb-course">Curso</label>
+      <select id="sb-course" onchange="switchCourse(this.value)"></select>
+    </div>
+    <span class="logo-reset no-print" onclick="resetApp()">↩ Cargar o agregar archivos</span>
   </div>
   <div class="nav">
     <div class="nav-section">Vistas</div>
@@ -479,62 +491,137 @@ tr:hover td{background:#f5f3ef}
 //  UPLOAD  (dos semestres, cada uno opcional e independiente)
 // ════════════════════════════
 let DATA = null;
-let pending = {1:null, 2:null};
+// Varios cursos: CLASSES[curso] = DATA de ese curso; DATA apunta al curso activo
+let CLASSES = {};
+let CURRENT_COURSE = null;
+let FILES = []; // {id,name,parsed,course,sem}
+let _fileSeq = 0;
 
 const uploadError = document.getElementById('upload-error');
 function showError(msg){uploadError.style.display='block';uploadError.textContent='⚠️ '+msg}
 
-function setupZone(sem){
-  const zone=document.getElementById('zone-'+sem);
-  const input=document.getElementById('file-input-'+sem);
+(function setupMultiZone(){
+  const zone=document.getElementById('zone-multi');
+  const input=document.getElementById('file-input-multi');
   zone.addEventListener('dragover', e=>{e.preventDefault();zone.style.borderColor='var(--accent)'});
-  zone.addEventListener('dragleave', ()=>{if(!zone.classList.contains('loaded'))zone.style.borderColor=''});
-  zone.addEventListener('drop', e=>{
-    e.preventDefault(); if(!zone.classList.contains('loaded'))zone.style.borderColor='';
-    if(e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0], sem);
-  });
-  input.addEventListener('change', ()=>{if(input.files[0]) processFile(input.files[0], sem)});
-}
-setupZone(1);
-setupZone(2);
+  zone.addEventListener('dragleave', ()=>{zone.style.borderColor=''});
+  zone.addEventListener('drop', e=>{ e.preventDefault(); zone.style.borderColor=''; addFiles(e.dataTransfer.files); });
+  input.addEventListener('change', ()=>{ addFiles(input.files); input.value=''; });
+})();
 
-function processFile(file, sem){
+// Curso a partir de textos (título del Excel, nombre de archivo): "6°A", "6 A", "6A", "6to básico A"…
+function detectCourseFrom(texts){
+  const clean=t=>String(t||'').replace(/informe\s+de\s+competencias/ig,'').replace(/\bcurso\b\s*:?/ig,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
+  const re=/(?<![\w])(\d{1,2})\s*(?:°|º|o|vo|mo|to|ro|do|er)?\s*(?:b[aá]sico|medio|a[nñ]o)?\s*[-\s]?\s*([A-Fa-f])(?![A-Za-zÁ-ú])/i;
+  for(const src of texts){
+    const m=clean(src).match(re);
+    if(m) return m[1]+'°'+m[2].toUpperCase();
+  }
+  return null;
+}
+function detectSemFrom(texts){
+  const t=texts.map(x=>String(x||'')).join(' ').toLowerCase();
+  if(/(1\s*(er|°|º)?\s*sem|primer\s*sem|semestre\s*(1|i)(?![0-9a-z])|(?<![a-z0-9])s1(?![0-9]))/.test(t)) return 1;
+  if(/(2\s*(do|°|º)?\s*sem|segundo\s*sem|semestre\s*(2|ii)(?![0-9a-z])|(?<![a-z0-9])s2(?![0-9]))/.test(t)) return 2;
+  return null;
+}
+function normCourse(v){
+  const m=String(v||'').trim().match(/^(\d{1,2})\s*[°º]?\s*([A-Fa-f])$/);
+  return m? m[1]+'°'+m[2].toUpperCase() : null;
+}
+
+function addFiles(list){
   uploadError.style.display='none';
-  if(!/\.(xls|xlsx)$/i.test(file.name)){showError('El archivo debe ser .xls o .xlsx');return}
-  const reader=new FileReader();
-  reader.onload=e=>{
-    try{
-      const wb=XLSX.read(e.target.result,{type:'array'});
-      const ws=wb.Sheets[wb.SheetNames[0]];
-      const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
-      const parsed=parseSheet(raw,file.name);
-      if(!parsed) return;
-      parsed.records.forEach(r=>{r.semester=sem});
-      pending[sem]=parsed;
-      markZoneLoaded(sem,file.name);
-      updateContinueBtn();
-    }catch(err){showError('Error al leer el archivo: '+err.message)}
-  };
-  reader.readAsArrayBuffer(file);
+  [...list].forEach(file=>{
+    if(!/\.(xls|xlsx)$/i.test(file.name)){ showError('"'+file.name+'" no es .xls ni .xlsx'); return; }
+    const reader=new FileReader();
+    reader.onload=e=>{
+      try{
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+        const parsed=parseSheet(raw,file.name);
+        if(!parsed){ showError('"'+file.name+'": '+uploadError.textContent.replace(/^⚠️\s*/,'')); return; }
+        FILES.push({id:++_fileSeq,name:file.name,parsed,
+          course:detectCourseFrom([parsed.title,file.name])||'',
+          sem:detectSemFrom([parsed.period,parsed.title,file.name])||''});
+        renderFileList();
+      }catch(err){ showError('Error al leer "'+file.name+'": '+err.message); }
+    };
+    reader.readAsArrayBuffer(file);
+  });
 }
 
-function markZoneLoaded(sem,filename){
-  const zone=document.getElementById('zone-'+sem);
-  const label=document.getElementById('label-'+sem);
-  zone.classList.add('loaded');
-  zone.style.borderColor='';
-  label.innerHTML=`<strong>✓ ${sem===1?'1er':'2do'} Semestre</strong><span style="font-size:11px;opacity:.7">${filename}</span>`;
+function fileProblems(){
+  const probs={}; const seen={};
+  FILES.forEach(f=>{
+    const c=normCourse(f.course);
+    if(!c) probs[f.id]='Falta el curso (ej. 6°A)';
+    else if(!f.sem) probs[f.id]='Falta el semestre';
+    else{
+      const k=c+'|'+f.sem;
+      if(seen[k]){ probs[f.id]='Repetido: ya hay un archivo de '+c+' · '+f.sem+'° semestre'; probs[seen[k]]=probs[seen[k]]||probs[f.id]; }
+      else seen[k]=f.id;
+    }
+  });
+  return probs;
 }
+
+function renderFileList(){
+  const box=document.getElementById('file-list');
+  if(!FILES.length){ box.innerHTML=''; updateContinueBtn(); return; }
+  const probs=fileProblems();
+  const opts=[];
+  [5,6,7,8].forEach(n=>['A','B','C','D'].forEach(l=>opts.push(n+'°'+l)));
+  const esc=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const courses=[...new Set(FILES.map(f=>normCourse(f.course)).filter(Boolean))].sort();
+  box.innerHTML=`<datalist id="fl-courses">${opts.map(o=>`<option value="${o}">`).join('')}</datalist>
+    <table class="fl-table"><thead><tr><th>Archivo</th><th style="width:96px">Curso</th><th style="width:130px">Semestre</th><th style="width:28px"></th></tr></thead><tbody>
+    ${FILES.map(f=>`<tr class="${probs[f.id]?'fl-bad':''}" title="${esc(probs[f.id]||'')}">
+      <td class="fl-name">${esc(f.name)}<div style="font-size:11px;color:var(--muted)">${f.parsed.students.length} estudiantes${probs[f.id]?` · <span style="color:var(--danger)">${esc(probs[f.id])}</span>`:''}</div></td>
+      <td><input list="fl-courses" value="${esc(f.course)}" placeholder="6°A" onchange="setFileField(${f.id},'course',this.value)"></td>
+      <td><select onchange="setFileField(${f.id},'sem',this.value)">
+        <option value="" ${!f.sem?'selected':''}>— Elegir —</option>
+        <option value="1" ${f.sem==1?'selected':''}>1er Semestre</option>
+        <option value="2" ${f.sem==2?'selected':''}>2do Semestre</option></select></td>
+      <td><button class="fl-x" title="Quitar" onclick="removeFile(${f.id})">✕</button></td>
+    </tr>`).join('')}
+    </tbody></table>
+    ${Object.keys(probs).length?`<div class="fl-msg">Revisa los archivos marcados en rojo antes de continuar.</div>`
+      :`<div class="fl-sum">${courses.length} curso(s): ${courses.join(' · ')}</div>`}`;
+  updateContinueBtn();
+}
+function setFileField(id,field,val){
+  const f=FILES.find(x=>x.id===id); if(!f) return;
+  if(field==='course') f.course=normCourse(val)||val.trim();
+  else f.sem=val?Number(val):'';
+  renderFileList();
+}
+function removeFile(id){ FILES=FILES.filter(f=>f.id!==id); renderFileList(); }
 
 function updateContinueBtn(){
   const btn=document.getElementById('btn-continue');
-  if(pending[1]||pending[2]){btn.style.opacity='1';btn.style.pointerEvents='auto'}
-  else{btn.style.opacity='.4';btn.style.pointerEvents='none'}
+  const ok=FILES.length&&!Object.keys(fileProblems()).length;
+  btn.style.opacity=ok?'1':'.4'; btn.style.pointerEvents=ok?'auto':'none';
 }
 
 function continueToApp(){
-  if(!pending[1]&&!pending[2]) return;
-  DATA=mergeSemesters(pending[1],pending[2]);
+  if(!FILES.length||Object.keys(fileProblems()).length) return;
+  const byCourse={};
+  FILES.forEach(f=>{
+    const c=normCourse(f.course);
+    f.parsed.records.forEach(r=>{ r.semester=Number(f.sem); });
+    (byCourse[c]=byCourse[c]||{})[f.sem]=f.parsed;
+  });
+  CLASSES={};
+  Object.keys(byCourse).sort().forEach(c=>{
+    const d=mergeSemesters(byCourse[c][1]||null, byCourse[c][2]||null);
+    d.courseOverride=c;
+    CLASSES[c]=d;
+  });
+  const first=CLASSES[CURRENT_COURSE]?CURRENT_COURSE:Object.keys(CLASSES)[0];
+  CURRENT_COURSE=first;
+  DATA=CLASSES[first];
   initApp();
 }
 
@@ -699,27 +786,41 @@ function parseFormatB(raw,filename){
 function initApp(){
   document.getElementById('upload-screen').style.display='none';
   document.getElementById('app-wrap').style.display='block';
-  document.getElementById('sb-title').textContent=DATA.title;
-  document.getElementById('sb-meta').textContent=DATA.period||DATA.students.length+' estudiantes';
-  initSelects();
-  renderAsignatura();
+  const sel=document.getElementById('sb-course');
+  const courses=Object.keys(CLASSES);
+  sel.innerHTML=courses.map(c=>`<option value="${c}">${c}</option>`).join('');
+  sel.value=CURRENT_COURSE;
+  document.getElementById('sb-course-wrap').style.display=courses.length?'block':'none';
+  applyCourse();
+  const active=document.querySelector('.panel.active');
+  renderPanel(active?active.id.replace('panel-',''):'asignatura');
 }
 
+function applyCourse(){
+  document.getElementById('sb-title').textContent=DATA.title;
+  document.getElementById('sb-meta').textContent=(CURRENT_COURSE?CURRENT_COURSE+' · ':'')+(DATA.period||DATA.students.length+' estudiantes');
+  initSelects();
+}
+
+// Cambia el curso activo y vuelve a dibujar la vista actual
+function switchCourse(c){
+  if(!CLASSES[c]) return;
+  CURRENT_COURSE=c;
+  DATA=CLASSES[c];
+  applyCourse();
+  // Puntaje Final: conserva la asignatura abierta si existe en el nuevo curso
+  if(typeof pfCurrent!=='undefined'&&pfCurrent&&!DATA.records.some(r=>r.area===pfCurrent.area)) pfCurrent=null;
+  if(typeof pfCoord!=='undefined'&&pfCoord) pfCoord={student:DATA.students[0]};
+  const active=document.querySelector('.panel.active');
+  renderPanel(active?active.id.replace('panel-',''):'asignatura');
+}
+
+// Vuelve a la pantalla de carga conservando los archivos ya cargados (para agregar o corregir)
 function resetApp(){
-  DATA=null;
-  pending={1:null,2:null};
   document.getElementById('upload-screen').style.display='flex';
   document.getElementById('app-wrap').style.display='none';
-  [1,2].forEach(sem=>{
-    document.getElementById('file-input-'+sem).value='';
-    const zone=document.getElementById('zone-'+sem);
-    zone.classList.remove('loaded');
-    zone.style.borderColor='';
-    document.getElementById('label-'+sem).innerHTML=
-      `<strong>${sem===1?'1er':'2do'} Semestre</strong><span style="font-size:11px;opacity:.6">Clic o arrastra el archivo</span>`;
-  });
-  updateContinueBtn();
   uploadError.style.display='none';
+  renderFileList();
 }
 
 // ════════════════════════════
@@ -783,7 +884,10 @@ function showPanel(name){
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('panel-'+name).classList.add('active');
-  event.target.classList.add('active');
+  if(typeof event!=='undefined'&&event&&event.target) event.target.classList.add('active');
+  renderPanel(name);
+}
+function renderPanel(name){
   if(name==='asignatura') renderAsignatura();
   if(name==='estudiante') renderEstudiante();
   if(name==='alertas') renderAlertas();
@@ -1037,14 +1141,7 @@ let FINAL_SCORES = loadFinalScores();
 function getCourseYear(){
   if(!DATA) return {course:null,year:String(new Date().getFullYear()),fallback:''};
   const clean=t=>String(t||'').replace(/informe\s+de\s+competencias/ig,'').replace(/\bcurso\b\s*:?/ig,'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim();
-  const re=/(?<![\w])(\d{1,2})\s*(?:°|º|o|vo|mo|to|ro|do|er)?\s*(?:b[aá]sico|medio|a[nñ]o)?\s*[-\s]?\s*([A-Fa-f])(?![A-Za-zÁ-ú])/i;
-  let course=DATA.courseOverride||null;
-  if(!course){
-    for(const src of [DATA.title,DATA.filename]){
-      const m=clean(src).match(re);
-      if(m){ course=m[1]+'°'+m[2].toUpperCase(); break; }
-    }
-  }
+  const course=DATA.courseOverride||detectCourseFrom([DATA.title,DATA.filename]);
   const yearM=(String(DATA.period||'')+' '+String(DATA.title||'')+' '+String(DATA.filename||'')).match(/\b(20\d{2})\b/);
   return {course, year:yearM?yearM[1]:String(new Date().getFullYear()), fallback:clean(DATA.title)};
 }
