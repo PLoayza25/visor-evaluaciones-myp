@@ -121,6 +121,24 @@ tr:hover td{background:#f5f3ef}
 .pf-score-input:focus{border-color:var(--accent)}
 .pf-table th,.pf-table td{font-size:12px}
 .pf-desc-cell{white-space:normal!important;max-width:340px;font-size:11.5px;line-height:1.4;color:var(--muted);text-align:left}
+.pf-wrap{max-height:calc(100vh - 230px);overflow:auto}
+.pf-compact{table-layout:auto}
+.pf-compact th{white-space:normal;line-height:1.25;vertical-align:bottom;padding:6px 8px;z-index:2}
+.pf-compact td{padding:4px 8px;vertical-align:middle}
+.pf-compact .pf-name{position:sticky;left:0;background:var(--surface);z-index:1;min-width:150px;max-width:220px;white-space:normal;line-height:1.25}
+.pf-compact th.pf-name{z-index:3;background:var(--surface2)}
+.pf-compact tr:hover td.pf-name{background:#f5f3ef}
+.pf-compact tr.pf-pending td.pf-name{box-shadow:inset 3px 0 0 var(--warn)}
+.pf-cell{display:flex;align-items:center;gap:6px}
+.pf-chips{display:flex;flex-wrap:wrap;align-items:center;gap:2px;flex:1;min-width:0}
+.pf-chip{display:inline-block;min-width:18px;padding:1px 4px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:11px;text-align:center;cursor:default}
+.pf-grp{display:inline-flex;align-items:center;gap:2px;white-space:nowrap;margin-right:6px}
+.pf-sem{font-size:10px;color:var(--muted);margin-right:1px}
+.pf-none{color:var(--faint);font-size:11px}
+.pf-compact .pf-score-input{width:42px;padding:4px 2px;font-size:13px;font-weight:600;flex:none}
+.pf-help{font-size:11.5px;color:var(--muted);margin:0 0 10px}
+.pf-help summary{cursor:pointer;color:var(--accent);font-weight:600}
+.pf-help p{margin:6px 0 0;line-height:1.5}
 
 .fq-card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:18px 20px;margin-bottom:18px}
 .fq-title{font-size:14px;font-weight:700;margin-bottom:2px}
@@ -1011,8 +1029,14 @@ function renderPFStudent(){
       </div>
       <button class="btn no-print" onclick="lockCoord()">🔒 Salir (modo coordinador)</button>
     </div>
-    <p class="pf-hint" style="margin-top:0;margin-bottom:14px">Modo coordinador: ingresa el <strong>puntaje final (0–8)</strong> por criterio para <strong>${st}</strong> en cada asignatura. Los colores y el historial del año son los mismos de la vista por asignatura.</p>`;
+    <details class="pf-help"><summary>Cómo funciona</summary>
+      <p>Modo coordinador: ingresa el <strong>puntaje final (0–8)</strong> por criterio para <strong>${st}</strong> en cada asignatura. Pasa el cursor sobre un puntaje para ver la evaluación, o sobre la celda para ver el nombre del criterio. Los puntajes quedan en el mismo registro que los de cada profesor.</p>
+    </details>`;
 
+  const names=pfEvalNames();
+  const maxCrit=Math.max(0,...subjects.map(({area})=>getFullCriteria(area).length));
+  const letter=i=>String.fromCharCode(65+i);
+  let rows='';
   subjects.forEach(({area,cfg})=>{
     const key=cfg.key;
     const criteria=getFullCriteria(area);
@@ -1022,34 +1046,27 @@ function renderPFStudent(){
     const sum=computeSum(key,criteria,st);
     const grade=sum!=null?sumToGrade(sum):null;
     const colorOf=c=>PF_CRIT_COLORS[criteria.indexOf(c)%PF_CRIT_COLORS.length];
-    const hist=(v,tint)=>v==null?`<td class="num" style="color:var(--faint);background:${tint}">—</td>`:`<td class="num${v<4?' low':''}" style="${v<4?'':'background:'+tint}">${v}</td>`;
     const sid=cssSafe(key)+'-'+cssSafe(st);
-    html+=`
-    <div style="margin-bottom:22px">
-      <div style="font-size:14px;font-weight:700;margin-bottom:6px">${cfg.label} <span style="font-weight:400;color:var(--muted);font-size:12px">· ${area}</span></div>
-      <div class="table-wrap"><table class="pf-table"><thead>
-        <tr>${criteria.map(c=>{const col=colorOf(c);return `<th colspan="${evals1.length+evals2.length+1}" style="text-align:center;background:${col.header};color:#fff">${c}</th>`;}).join('')}
-          <th rowspan="2" style="text-align:center">Suma</th><th rowspan="2" style="text-align:center">Nota Final</th></tr>
-        <tr>${criteria.map(c=>{const col=colorOf(c);return `
-          ${evals1.map(ev=>`<th style="text-align:center;font-weight:400;color:${col.header};background:${col.tint}">${hasBoth?'S1·':''}${ev}</th>`).join('')}
-          ${evals2.map(ev=>`<th style="text-align:center;font-weight:400;color:${col.header};background:${col.tint}">${hasBoth?'S2·':''}${ev}</th>`).join('')}
-          <th style="text-align:center;background:${col.tintStrong};color:${col.header};font-weight:700">Final</th>`;}).join('')}</tr>
-      </thead><tbody><tr>
-        ${criteria.map(c=>{
-          const col=colorOf(c);
-          const m1=(byCrit[c]&&byCrit[c][st]&&byCrit[c][st][1])||{};
-          const m2=(byCrit[c]&&byCrit[c][st]&&byCrit[c][st][2])||{};
-          const v=FINAL_SCORES[key][c][st];
-          return `${evals1.map(ev=>hist(m1[ev]??null,col.tint)).join('')}${evals2.map(ev=>hist(m2[ev]??null,col.tint)).join('')}
-            <td style="text-align:center;background:${col.tintStrong}"><input type="number" class="pf-score-input" min="0" max="8" step="1" style="border-color:${col.header}"
-              value="${v??''}" data-st="${esc(st)}" data-crit="${esc(c)}" oninput="updatePFScore('${key}',this.dataset.crit,this.dataset.st,this.value)"></td>`;
-        }).join('')}
-        <td class="num" id="pf-sum-${sid}">${sum??'—'}</td>
-        <td class="num" id="pf-grade-${sid}">${grade??'—'}</td>
-      </tr></tbody></table></div>
-    </div>`;
+    let cells='';
+    for(let i=0;i<maxCrit;i++){
+      const c=criteria[i];
+      if(!c){ cells+='<td class="na">—</td>'; continue; }
+      const m1=(byCrit[c]&&byCrit[c][st]&&byCrit[c][st][1])||{};
+      const m2=(byCrit[c]&&byCrit[c][st]&&byCrit[c][st][2])||{};
+      cells+=pfCritCell(key,c,st,colorOf(c),m1,m2,evals1,evals2,hasBoth,names,cfg.label+' — '+c);
+    }
+    rows+=`<tr id="pf-row-${sid}" class="${sum==null?'pf-pending':''}">
+      <td class="pf-name bold">${cfg.label}${area!==cfg.label?`<div style="font-weight:400;font-size:11px;color:var(--muted)">${area}</div>`:''}</td>
+      ${cells}
+      <td class="num" id="pf-sum-${sid}">${sum??'—'}</td>
+      <td class="num bold" id="pf-grade-${sid}">${grade??'—'}</td>
+    </tr>`;
   });
-  html+=`<p class="pf-hint">Se guarda automáticamente en este navegador. Los puntajes ingresados aquí quedan en el mismo registro que los de cada profesor.</p>`;
+  html+=`<div class="table-wrap pf-wrap"><table class="pf-table pf-compact"><thead><tr>
+      <th class="pf-name">Asignatura</th>
+      ${Array.from({length:maxCrit},(_,i)=>`<th style="border-top:3px solid ${PF_CRIT_COLORS[i%PF_CRIT_COLORS.length].header};color:${PF_CRIT_COLORS[i%PF_CRIT_COLORS.length].header}">Criterio ${letter(i)}</th>`).join('')}
+      <th style="text-align:center">Suma</th><th style="text-align:center">Nota</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>`;
   document.getElementById('pf-body').innerHTML=html;
 }
 
@@ -1099,6 +1116,32 @@ const PF_CRIT_COLORS=[
   {header:'#00695c',tint:'#e3f2f0',tintStrong:'#c7e6e1'}, // verde azulado
 ];
 
+// ── Helpers de la vista compacta de Puntaje Final ──
+// Nombre completo de cada evaluación (para el globo al pasar el cursor)
+function pfEvalNames(){
+  const n={1:{},2:{}};
+  DATA.records.forEach(r=>{ n[r.semester][abbrevEval(r.eval)]=r.eval; });
+  return n;
+}
+// Celda de un criterio: puntajes del año como etiquetas + casilla de puntaje final
+function pfCritCell(key,c,st,col,m1,m2,evals1,evals2,hasBoth,names,critLabel){
+  const escA=x=>String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const chips=(m,evs,sem)=>evs.filter(ev=>m[ev]!=null).map(ev=>{
+    const v=m[ev];
+    const tip=(hasBoth?'S'+sem+' · ':'')+(names[sem][ev]||ev)+': '+v;
+    return `<span class="pf-chip${v<4?' low':''}" style="${v<4?'':'background:'+col.tint+';color:'+col.header}" title="${escA(tip)}">${v}</span>`;
+  }).join('');
+  const c1=chips(m1,evals1,1), c2=chips(m2,evals2,2);
+  let inner;
+  if(hasBoth) inner=`<span class="pf-grp"><span class="pf-sem">S1</span>${c1||'<span class="pf-none">—</span>'}</span><span class="pf-grp"><span class="pf-sem">S2</span>${c2||'<span class="pf-none">—</span>'}</span>`;
+  else inner=(c1+c2)||'<span class="pf-none">Sin registros</span>';
+  const v=FINAL_SCORES[key][c][st];
+  return `<td title="${escA(critLabel||c)}"><div class="pf-cell"><div class="pf-chips">${inner}</div>
+    <input type="number" class="pf-score-input" min="0" max="8" step="1" style="border-color:${col.header}" placeholder="—"
+      value="${v??''}" data-st="${escA(st)}" data-crit="${escA(c)}" onfocus="this.select()"
+      oninput="updatePFScore('${key}',this.dataset.crit,this.dataset.st,this.value)"></div></td>`;
+}
+
 function renderPFTable(){
   const {key,area,cfg}=pfCurrent;
   const criteria=getFullCriteria(area);
@@ -1109,64 +1152,49 @@ function renderPFTable(){
   const evals2=getEvalsForSemester(2);
   const hasBoth=evals1.length>0&&evals2.length>0;
   const byCrit=buildAreaCriteriaScoreMap(area);
+  const names=pfEvalNames();
   const critColor=c=>PF_CRIT_COLORS[criteria.indexOf(c)%PF_CRIT_COLORS.length];
 
-  function histCell(v,tint){
-    if(v==null) return `<td class="num" style="color:var(--faint);background:${tint}">—</td>`;
-    return `<td class="num${v<4?' low':''}" style="${v<4?'':'background:'+tint}">${v}</td>`;
-  }
-
   const body=document.getElementById('pf-body');
+  let pendientes=0;
+  let rows='';
+  DATA.students.forEach(st=>{
+    const sum=computeSum(key,criteria,st);
+    const grade=sum!=null?sumToGrade(sum):null;
+    if(sum==null) pendientes++;
+    const id=cssSafe(st);
+    rows+=`<tr id="pf-row-${id}" class="${sum==null?'pf-pending':''}">
+      <td class="pf-name bold">${st}</td>
+      ${criteria.map(c=>{
+        const m1=(byCrit[c]&&byCrit[c][st]&&byCrit[c][st][1])||{};
+        const m2=(byCrit[c]&&byCrit[c][st]&&byCrit[c][st][2])||{};
+        return pfCritCell(key,c,st,critColor(c),m1,m2,evals1,evals2,hasBoth,names,c);
+      }).join('')}
+      <td class="num" id="pf-sum-${id}">${sum??'—'}</td>
+      <td class="num bold" id="pf-grade-${id}">${grade??'—'}</td>
+    </tr>`;
+  });
+
   let html=`
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-      <div style="font-size:13px"><strong>${cfg.label}</strong> <span style="color:var(--muted)">· ${area}</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <div style="font-size:13px"><strong>${cfg.label}</strong> <span style="color:var(--muted)">${area!==cfg.label?'· '+area+' ':''}· ${DATA.students.length} estudiantes</span>
+        <span id="pf-pend-count" style="margin-left:8px;font-size:12px;color:var(--warn)">${pendientes?pendientes+' con puntaje final incompleto':''}</span></div>
       <div class="controls">
         <button class="btn no-print" onclick="exportPFScores()">⬇️ Descargar mis puntajes</button>
         <button class="btn no-print" onclick="lockSubject()">🔒 Cambiar asignatura</button>
       </div>
     </div>
-    <p class="pf-hint" style="margin-top:0;margin-bottom:10px">Cada criterio tiene su propio color. A la izquierda ves los resultados registrados durante el año (solo lectura). Al final de cada criterio ingresas el <strong>puntaje final (0–8)</strong> que, a tu juicio, mejor representa el desempeño global del estudiante — no tiene que coincidir con un promedio.</p>
-    <div class="table-wrap"><table class="pf-table"><thead>
+    <details class="pf-help"><summary>Cómo funciona</summary>
+      <p>En cada criterio ves los puntajes registrados durante el año (solo lectura); pasa el cursor sobre un puntaje para ver a qué evaluación corresponde. En la casilla de la derecha ingresas el <strong>puntaje final (0–8)</strong> que, a tu juicio, mejor representa el desempeño global del estudiante — no tiene que coincidir con un promedio. Se guarda automáticamente en este navegador; cuando termines, usa "Descargar mis puntajes" y envía ese archivo al coordinador.</p>
+    </details>
+    <div class="table-wrap pf-wrap"><table class="pf-table pf-compact"><thead>
     <tr>
-      <th rowspan="2" style="vertical-align:bottom">Estudiante</th>
-      ${criteria.map(c=>{const col=critColor(c);return `<th colspan="${evals1.length+evals2.length+1}" style="text-align:center;background:${col.header};color:#fff">${c}</th>`;}).join('')}
-      <th rowspan="2" style="text-align:center">Suma</th>
-      <th rowspan="2" style="text-align:center">Nota Final</th>
+      <th class="pf-name">Estudiante</th>
+      ${criteria.map(c=>{const col=critColor(c);return `<th style="border-top:3px solid ${col.header};color:${col.header}">${c}</th>`;}).join('')}
+      <th style="text-align:center">Suma</th>
+      <th style="text-align:center">Nota</th>
     </tr>
-    <tr>
-      ${criteria.map(c=>{
-        const col=critColor(c);
-        return `
-        ${evals1.map(ev=>`<th style="text-align:center;font-weight:400;color:${col.header};background:${col.tint}">${hasBoth?'S1·':''}${ev}</th>`).join('')}
-        ${evals2.map(ev=>`<th style="text-align:center;font-weight:400;color:${col.header};background:${col.tint}">${hasBoth?'S2·':''}${ev}</th>`).join('')}
-        <th style="text-align:center;background:${col.tintStrong};color:${col.header};font-weight:700">Final</th>
-      `;}).join('')}
-    </tr>
-    </thead><tbody>`;
-
-  DATA.students.forEach(st=>{
-    const sum=computeSum(key,criteria,st);
-    const grade=sum!=null?sumToGrade(sum):null;
-    html+=`<tr>
-      <td class="bold">${st}</td>
-      ${criteria.map(c=>{
-        const col=critColor(c);
-        const sem1Map=(byCrit[c]&&byCrit[c][st]&&byCrit[c][st][1])||{};
-        const sem2Map=(byCrit[c]&&byCrit[c][st]&&byCrit[c][st][2])||{};
-        const v=FINAL_SCORES[key][c][st];
-        return `${evals1.map(ev=>histCell(sem1Map[ev]??null,col.tint)).join('')}
-          ${evals2.map(ev=>histCell(sem2Map[ev]??null,col.tint)).join('')}
-          <td style="text-align:center;background:${col.tintStrong}"><input type="number" class="pf-score-input" min="0" max="8" step="1"
-            style="border-color:${col.header}"
-            value="${v??''}" data-st="${st.replace(/"/g,'&quot;')}" data-crit="${c.replace(/"/g,'&quot;')}"
-            oninput="updatePFScore('${key}',this.dataset.crit,this.dataset.st,this.value)"></td>`;
-      }).join('')}
-      <td class="num" id="pf-sum-${cssSafe(st)}">${sum??'—'}</td>
-      <td class="num" id="pf-grade-${cssSafe(st)}">${grade??'—'}</td>
-    </tr>`;
-  });
-  html+=`</tbody></table></div>
-  <p class="pf-hint">Se guarda automáticamente en este navegador a medida que escribes. Cuando termines, usa "Descargar mis puntajes" y envía ese archivo al coordinador para consolidarlo en el informe final.</p>`;
+    </thead><tbody>${rows}</tbody></table></div>`;
   body.innerHTML=html;
 }
 
@@ -1194,7 +1222,14 @@ function updatePFScore(key,criteria,st,val){
     const gradeCell=document.getElementById('pf-grade-'+id);
     if(sumCell) sumCell.textContent = sum??'—';
     if(gradeCell) gradeCell.textContent = grade??'—';
+    const row=document.getElementById('pf-row-'+id);
+    if(row) row.classList.toggle('pf-pending', sum==null);
   });
+  const pend=document.getElementById('pf-pend-count');
+  if(pend){
+    const n=DATA.students.filter(x=>computeSum(key,criteriaList,x)==null).length;
+    pend.textContent=n?n+' con puntaje final incompleto':'';
+  }
 }
 
 function exportPFScores(){
