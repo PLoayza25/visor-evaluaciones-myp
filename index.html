@@ -129,13 +129,17 @@ tr:hover td{background:#f5f3ef}
 .pf-compact th.pf-name{z-index:3;background:var(--surface2)}
 .pf-compact tr:hover td.pf-name{background:#f5f3ef}
 .pf-compact tr.pf-pending td.pf-name{box-shadow:inset 3px 0 0 var(--warn)}
-.pf-cell{display:flex;align-items:center;gap:6px}
-.pf-chips{display:flex;flex-wrap:wrap;align-items:center;gap:2px;flex:1;min-width:0}
+.pf-cell{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.pf-chips{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0}
 .pf-chip{display:inline-block;min-width:18px;padding:1px 4px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:11px;text-align:center;cursor:default}
 .pf-grp{display:inline-flex;align-items:center;gap:2px;white-space:nowrap;margin-right:6px}
 .pf-sem{font-size:10px;color:var(--muted);margin-right:1px}
 .pf-none{color:var(--faint);font-size:11px}
-.pf-compact .pf-score-input{width:42px;padding:4px 2px;font-size:13px;font-weight:600;flex:none}
+.pf-compact .pf-score-input{width:64px;height:38px;padding:2px;font-size:20px;font-weight:600;border-radius:6px;flex:none}
+.pf-compact td{vertical-align:middle}
+.pf-compact td.pf-crit{vertical-align:bottom;min-width:150px}
+.pf-compact .pf-score-input{-moz-appearance:textfield;appearance:textfield;text-align:center}
+.pf-compact .pf-score-input::-webkit-outer-spin-button,.pf-compact .pf-score-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pf-help{font-size:11.5px;color:var(--muted);margin:0 0 10px}
 .pf-help summary{cursor:pointer;color:var(--accent);font-weight:600}
 .pf-help p{margin:6px 0 0;line-height:1.5}
@@ -1136,7 +1140,7 @@ function pfCritCell(key,c,st,col,m1,m2,evals1,evals2,hasBoth,names,critLabel){
   if(hasBoth) inner=`<span class="pf-grp"><span class="pf-sem">S1</span>${c1||'<span class="pf-none">—</span>'}</span><span class="pf-grp"><span class="pf-sem">S2</span>${c2||'<span class="pf-none">—</span>'}</span>`;
   else inner=(c1+c2)||'<span class="pf-none">Sin registros</span>';
   const v=FINAL_SCORES[key][c][st];
-  return `<td title="${escA(critLabel||c)}"><div class="pf-cell"><div class="pf-chips">${inner}</div>
+  return `<td class="pf-crit" title="${escA(critLabel||c)}"><div class="pf-cell"><div class="pf-chips">${inner}</div>
     <input type="number" class="pf-score-input" min="0" max="8" step="1" style="border-color:${col.header}" placeholder="—"
       value="${v??''}" data-st="${escA(st)}" data-crit="${escA(c)}" onfocus="this.select()"
       oninput="updatePFScore('${key}',this.dataset.crit,this.dataset.st,this.value)"></div></td>`;
