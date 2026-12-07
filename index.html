@@ -158,6 +158,7 @@ tr:hover td{background:#f5f3ef}
 .pf-compact .pf-score-input{width:64px;height:38px;padding:2px;font-size:20px;font-weight:600;border-radius:6px;flex:none}
 .pf-compact td{vertical-align:middle}
 .pf-compact td.pf-crit{vertical-align:bottom;min-width:150px}
+.pf-compact .pf-score-input.pf-invalid{border:2px solid var(--danger)!important;background:#fdeaea;color:var(--danger)}
 .pf-compact .pf-score-input{-moz-appearance:textfield;appearance:textfield;text-align:center}
 .pf-compact .pf-score-input::-webkit-outer-spin-button,.pf-compact .pf-score-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pf-help{font-size:11.5px;color:var(--muted);margin:0 0 10px}
@@ -459,7 +460,7 @@ tr:hover td{background:#f5f3ef}
   <div class="page-header no-print">
     <div>
       <div class="page-title">Calificación final por asignatura</div>
-      <div class="page-sub">Puntaje final por criterio, suma (0–32) y nota final (1,0–7,0) de cada estudiante</div>
+      <div class="page-sub">Puntaje final por criterio, suma, nivel MYP (1–7) y nota en escala nacional de cada estudiante</div>
     </div>
     <div class="controls">
       <select id="cf-subject" onchange="renderCalifFinal()" style="font-size:13px;padding:7px 8px"></select>
@@ -1076,14 +1077,14 @@ const GRADE_BOUNDARIES=[
   {min:1,max:5,grade:1},{min:6,max:9,grade:2},{min:10,max:14,grade:3},
   {min:15,max:18,grade:4},{min:19,max:23,grade:5},{min:24,max:27,grade:6},{min:28,max:32,grade:7}
 ];
-// Tabla de conversión del colegio: puntaje total (0–32) → nota chilena (1,0–7,0).
-// La descripción cualitativa sigue usando el nivel MYP (sumToGrade).
-const NOTA_CHILE=[1.0,1.1,1.2,1.4,1.6,1.8,2.0,2.2,2.4,2.6,2.8,3.0,3.2,3.4,3.6,3.8,
-                  4.0,4.3,4.6,4.9,5.2,5.5,5.8,6.0,6.2,6.4,6.6,6.8,6.9,7.0,7.0,7.0,7.0];
+// Conversión del colegio: puntaje total (4–32) → nivel MYP (1–7, rangos IB) → nota escala nacional.
+// El 8 de la tabla (7,0) se usa solo cuando el total es 32 puntos.
+const NOTA_NACIONAL={0:1.2,1:2.2,2:3.2,3:4.0,4:4.7,5:5.5,6:6.0,7:6.6,8:7.0};
 function sumToNota(sum){
   if(sum==null) return null;
-  const i=Math.max(0,Math.min(32,Math.round(sum)));
-  return NOTA_CHILE[i];
+  if(sum>=32) return NOTA_NACIONAL[8];
+  const g=sumToGrade(sum);
+  return g==null?null:NOTA_NACIONAL[g];
 }
 
 function sumToGrade(sum){
@@ -1476,11 +1477,15 @@ let pfCoord = null;   // {student} cuando el coordinador está en la vista por a
 function fmtGrade(g){return g==null?'—':Number(g).toFixed(1).replace('.',',')}
 function cssSafe(s){return String(s).replace(/[^a-zA-Z0-9]/g,'_')}
 
+// Puntaje final válido por criterio: entero de 1 a 8
+function pfValid(v){ const n=Number(v); return v!==''&&v!=null&&Number.isInteger(n)&&n>=1&&n<=8; }
+
+// Suma total: solo si TODOS los criterios tienen un puntaje válido; si falta uno, no hay total
 function computeSum(key,criteria,st){
   let sum=0,count=0;
   criteria.forEach(c=>{
     const v=FINAL_SCORES[key]&&FINAL_SCORES[key][c]?FINAL_SCORES[key][c][st]:null;
-    if(v!=null&&v!==''){sum+=Number(v);count++}
+    if(pfValid(v)){sum+=Number(v);count++}
   });
   return count===criteria.length?sum:null;
 }
@@ -1606,7 +1611,7 @@ function renderPFStudent(){
       <button class="btn no-print" onclick="lockCoord()">🔒 Salir (modo coordinador)</button>
     </div>
     <details class="pf-help"><summary>Cómo funciona</summary>
-      <p>Modo coordinador: ingresa el <strong>puntaje final (0–8)</strong> por criterio para <strong>${st}</strong> en cada asignatura. Pasa el cursor sobre un puntaje para ver la evaluación, o sobre la celda para ver el nombre del criterio. Los puntajes quedan en el mismo registro que los de cada profesor.</p>
+      <p>Modo coordinador: ingresa el <strong>puntaje final (1–8)</strong> por criterio para <strong>${st}</strong> en cada asignatura. Pasa el cursor sobre un puntaje para ver la evaluación, o sobre la celda para ver el nombre del criterio. Los puntajes quedan en el mismo registro que los de cada profesor.</p>
     </details>`;
 
   const names=pfEvalNames();
@@ -1713,7 +1718,7 @@ function pfCritCell(key,c,st,col,m1,m2,evals1,evals2,hasBoth,names,critLabel){
   const inner=(c1+c2)||'<span class="pf-none">Sin registros</span>';
   const v=FINAL_SCORES[key][c][st];
   return `<td class="pf-crit" title="${escA(critLabel||c)}"><div class="pf-cell"><div class="pf-chips">${inner}</div>
-    <input type="number" class="pf-score-input" min="0" max="8" step="1" style="border-color:${col.header}" placeholder="—"
+    <input type="number" class="pf-score-input${v!=null&&v!==''&&!pfValid(v)?' pf-invalid':''}" min="1" max="8" step="1" style="border-color:${col.header}" placeholder="—"
       value="${v??''}" data-st="${escA(st)}" data-crit="${escA(c)}" onfocus="this.select()"
       oninput="updatePFScore('${key}',this.dataset.crit,this.dataset.st,this.value)"></div></td>`;
 }
@@ -1761,7 +1766,7 @@ function renderPFTable(){
       </div>
     </div>
     <details class="pf-help"><summary>Cómo funciona</summary>
-      <p>En cada criterio ves los puntajes registrados durante el año (solo lectura); pasa el cursor sobre un puntaje para ver a qué evaluación corresponde. En la casilla de la derecha ingresas el <strong>puntaje final (0–8)</strong> que, a tu juicio, mejor representa el desempeño global del estudiante — no tiene que coincidir con un promedio. Se guarda automáticamente en este navegador; cuando termines, usa "Descargar mis puntajes" y envía ese archivo al coordinador.</p>
+      <p>En cada criterio ves los puntajes registrados durante el año (solo lectura); pasa el cursor sobre un puntaje para ver a qué evaluación corresponde. En la casilla de la derecha ingresas el <strong>puntaje final (1 a 8, solo números enteros)</strong> que, a tu juicio, mejor representa el desempeño global del estudiante — no tiene que coincidir con un promedio. Se guarda automáticamente en este navegador; cuando termines, usa "Descargar mis puntajes" y envía ese archivo al coordinador.</p>
     </details>
     <div class="table-wrap pf-wrap"><table class="pf-table pf-compact"><thead>
     <tr>
@@ -1777,13 +1782,18 @@ function renderPFTable(){
 function updatePFScore(key,criteria,st,val){
   if(!FINAL_SCORES[key]) FINAL_SCORES[key]={};
   if(!FINAL_SCORES[key][criteria]) FINAL_SCORES[key][criteria]={};
-  if(val===''){
+  const inp=(typeof event!=='undefined'&&event&&event.target&&event.target.classList&&event.target.classList.contains('pf-score-input'))?event.target:null;
+  const raw=String(val).trim();
+  if(raw===''||!pfValid(raw)){
+    // Vacío o inválido (0, 9, decimales…): no se guarda y el total no se calcula
     delete FINAL_SCORES[key][criteria][st];
   }else{
-    let n=Number(val);
-    if(isNaN(n)) return;
-    if(n<0)n=0; if(n>8)n=8;
-    FINAL_SCORES[key][criteria][st]=n;
+    FINAL_SCORES[key][criteria][st]=Number(raw);
+  }
+  if(inp){
+    const bad=raw!==''&&!pfValid(raw);
+    inp.classList.toggle('pf-invalid',bad);
+    inp.title=bad?'Solo números enteros del 1 al 8':'';
   }
   saveFinalScores();
   pfEnqueue(key,criteria,st,FINAL_SCORES[key][criteria][st]??'');
@@ -2003,6 +2013,7 @@ function renderCalifFinal(){
         ${criteria.map(c=>{const v=FINAL_SCORES[key]&&FINAL_SCORES[key][c]?FINAL_SCORES[key][c][st]:null;
           return v==null?'<td class="na">—</td>':`<td class="num${v<4?' low':''}">${v}</td>`;}).join('')}
         <td class="num">${sum??'—'}</td>
+        <td class="num">${sum!=null?sumToGrade(sum):'—'}</td>
         <td class="cf-grade${grade!=null&&grade<4?' cf-lowg':''}">${grade!=null?fmtGrade(grade):'Pendiente'}</td>
       </tr>`;
     });
@@ -2015,14 +2026,14 @@ function renderCalifFinal(){
       <table class="cf-table"><thead><tr>
         <th>N°</th><th class="cf-st">Estudiante</th>
         ${criteria.map(c=>`<th title="${c.replace(/"/g,'&quot;')}">${c}</th>`).join('')}
-        <th>Suma<br><span style="font-weight:400;font-size:10px">(0–32)</span></th><th>Nota<br><span style="font-weight:400;font-size:10px">(1,0–7,0)</span></th>
+        <th>Suma<br><span style="font-weight:400;font-size:10px">(4–32)</span></th><th>Nivel MYP<br><span style="font-weight:400;font-size:10px">(1–7)</span></th><th>Nota<br><span style="font-weight:400;font-size:10px">(1,0–7,0)</span></th>
       </tr></thead><tbody>${rows}</tbody></table>
       <div class="cf-summary">
         <span><b>${done}</b> de ${DATA.students.length} con calificación</span>
         <span><b>${DATA.students.length-done}</b> pendiente(s)</span>
         <span><b>${low}</b> con nota menor a 4,0</span>
       </div>
-      <div class="cf-foot">Nota final según la tabla de conversión del colegio: suma de los puntajes finales por criterio (0–8 cada uno, total 0–32) convertida a nota de 1,0 a 7,0. "Pendiente" indica que falta al menos un puntaje final.</div>
+      <div class="cf-foot">Conversión: suma de los puntajes finales por criterio (1–8 cada uno) → nivel MYP (1–7) → nota escala nacional (7 → 6,6; 7,0 solo con 32 puntos). "Pendiente" indica que falta al menos un puntaje final.</div>
     </div>`;
   });
   body.innerHTML=html;
