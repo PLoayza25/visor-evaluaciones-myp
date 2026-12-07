@@ -437,7 +437,7 @@ tr:hover td{background:#f5f3ef}
   <div class="page-header no-print">
     <div>
       <div class="page-title">Calificación final por asignatura</div>
-      <div class="page-sub">Puntaje final por criterio, suma (0–32) y nota final MYP (1–7) de cada estudiante</div>
+      <div class="page-sub">Puntaje final por criterio, suma (0–32) y nota final (1,0–7,0) de cada estudiante</div>
     </div>
     <div class="controls">
       <select id="cf-subject" onchange="renderCalifFinal()" style="font-size:13px;padding:7px 8px"></select>
@@ -1027,6 +1027,16 @@ const GRADE_BOUNDARIES=[
   {min:1,max:5,grade:1},{min:6,max:9,grade:2},{min:10,max:14,grade:3},
   {min:15,max:18,grade:4},{min:19,max:23,grade:5},{min:24,max:27,grade:6},{min:28,max:32,grade:7}
 ];
+// Tabla de conversión del colegio: puntaje total (0–32) → nota chilena (1,0–7,0).
+// La descripción cualitativa sigue usando el nivel MYP (sumToGrade).
+const NOTA_CHILE=[1.0,1.1,1.2,1.4,1.6,1.8,2.0,2.2,2.4,2.6,2.8,3.0,3.2,3.4,3.6,3.8,
+                  4.0,4.3,4.6,4.9,5.2,5.5,5.8,6.0,6.2,6.4,6.6,6.8,6.9,7.0,7.0,7.0,7.0];
+function sumToNota(sum){
+  if(sum==null) return null;
+  const i=Math.max(0,Math.min(32,Math.round(sum)));
+  return NOTA_CHILE[i];
+}
+
 function sumToGrade(sum){
   if(sum==null) return null;
   for(const b of GRADE_BOUNDARIES) if(sum>=b.min&&sum<=b.max) return b.grade;
@@ -1464,7 +1474,7 @@ function renderPFStudent(){
       <td class="pf-name bold">${cfg.label}${area!==cfg.label?`<div style="font-weight:400;font-size:11px;color:var(--muted)">${area}</div>`:''}</td>
       ${cells}
       <td class="num" id="pf-sum-${sid}">${sum??'—'}</td>
-      <td class="num bold" id="pf-grade-${sid}">${grade??'—'}</td>
+      <td class="num bold" id="pf-grade-${sid}">${sum!=null?fmtGrade(sumToNota(sum)):'—'}</td>
     </tr>`;
   });
   html+=`<div class="table-wrap pf-wrap"><table class="pf-table pf-compact"><thead><tr>
@@ -1576,7 +1586,7 @@ function renderPFTable(){
         return pfCritCell(key,c,st,critColor(c),m1,m2,evals1,evals2,hasBoth,names,c);
       }).join('')}
       <td class="num" id="pf-sum-${id}">${sum??'—'}</td>
-      <td class="num bold" id="pf-grade-${id}">${grade??'—'}</td>
+      <td class="num bold" id="pf-grade-${id}">${sum!=null?fmtGrade(sumToNota(sum)):'—'}</td>
     </tr>`;
   });
 
@@ -1627,7 +1637,7 @@ function updatePFScore(key,criteria,st,val){
     const sumCell=document.getElementById('pf-sum-'+id);
     const gradeCell=document.getElementById('pf-grade-'+id);
     if(sumCell) sumCell.textContent = sum??'—';
-    if(gradeCell) gradeCell.textContent = grade??'—';
+    if(gradeCell) gradeCell.textContent = sum!=null?fmtGrade(sumToNota(sum)):'—';
     const row=document.getElementById('pf-row-'+id);
     if(row) row.classList.toggle('pf-pending', sum==null);
   });
@@ -1824,7 +1834,7 @@ function renderCalifFinal(){
     let done=0, low=0, rows='';
     DATA.students.forEach((st,i)=>{
       const sum=computeSum(key,criteria,st);
-      const grade=sum!=null?sumToGrade(sum):null;
+      const grade=sum!=null?sumToNota(sum):null;
       if(grade!=null){ done++; if(grade<4) low++; }
       rows+=`<tr class="${grade==null?'cf-pend':''}">
         <td style="color:#888;width:28px">${i+1}</td>
@@ -1832,7 +1842,7 @@ function renderCalifFinal(){
         ${criteria.map(c=>{const v=FINAL_SCORES[key]&&FINAL_SCORES[key][c]?FINAL_SCORES[key][c][st]:null;
           return v==null?'<td class="na">—</td>':`<td class="num${v<4?' low':''}">${v}</td>`;}).join('')}
         <td class="num">${sum??'—'}</td>
-        <td class="cf-grade${grade!=null&&grade<4?' cf-lowg':''}">${grade??'Pendiente'}</td>
+        <td class="cf-grade${grade!=null&&grade<4?' cf-lowg':''}">${grade!=null?fmtGrade(grade):'Pendiente'}</td>
       </tr>`;
     });
     html+=`<div class="cf-sheet">
@@ -1844,14 +1854,14 @@ function renderCalifFinal(){
       <table class="cf-table"><thead><tr>
         <th>N°</th><th class="cf-st">Estudiante</th>
         ${criteria.map(c=>`<th title="${c.replace(/"/g,'&quot;')}">${c}</th>`).join('')}
-        <th>Suma<br><span style="font-weight:400;font-size:10px">(0–32)</span></th><th>Nota<br><span style="font-weight:400;font-size:10px">(1–7)</span></th>
+        <th>Suma<br><span style="font-weight:400;font-size:10px">(0–32)</span></th><th>Nota<br><span style="font-weight:400;font-size:10px">(1,0–7,0)</span></th>
       </tr></thead><tbody>${rows}</tbody></table>
       <div class="cf-summary">
         <span><b>${done}</b> de ${DATA.students.length} con calificación</span>
         <span><b>${DATA.students.length-done}</b> pendiente(s)</span>
-        <span><b>${low}</b> con nota menor a 4</span>
+        <span><b>${low}</b> con nota menor a 4,0</span>
       </div>
-      <div class="cf-foot">Nota final según la tabla de conversión IB: suma de los puntajes finales por criterio (0–8 cada uno). "Pendiente" indica que falta al menos un puntaje final.</div>
+      <div class="cf-foot">Nota final según la tabla de conversión del colegio: suma de los puntajes finales por criterio (0–8 cada uno, total 0–32) convertida a nota de 1,0 a 7,0. "Pendiente" indica que falta al menos un puntaje final.</div>
     </div>`;
   });
   body.innerHTML=html;
@@ -2189,7 +2199,7 @@ function buildReportCard(st,forPrint,layout){
       const td=`padding:${cellPad};border:1px solid ${MGRAY};background:#F0EDE8;color:${BLACK};vertical-align:middle`;
       html+=`<tr>
         <td style="${td};font-weight:600;white-space:nowrap">${cfg.label}</td>
-        <td style="${td};text-align:center;font-weight:700;color:${RED};white-space:nowrap">${fmtGrade(grade)}</td>
+        <td style="${td};text-align:center;font-weight:700;color:${RED};white-space:nowrap">${fmtGrade(sumToNota(sum))}</td>
         <td style="${td};text-align:center;white-space:nowrap">${sum!=null?sum+'/32':'Pendiente'}</td>
         <td style="${td};line-height:1.35;text-align:justify">${descText||'<span style="color:#999">Pendiente de ingreso</span>'}</td>
       </tr>`;
