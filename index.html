@@ -96,6 +96,11 @@ tr:hover td{background:#f5f3ef}
 .student-card table{font-size:11px}
 
 /* ── UPLOAD SCREEN ── */
+#login-screen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px 20px;background:var(--bg)}
+#login-screen .upload-card{max-width:420px}
+#login-screen input{width:100%;padding:10px 12px;font-size:14px;margin:6px 0 12px;border:1px solid var(--rule);border-radius:6px}
+.login-err{display:none;color:var(--danger);font-size:12.5px;margin-bottom:10px}
+.login-link{display:inline-block;margin-top:16px;font-size:12px;color:var(--muted);cursor:pointer;text-decoration:underline}
 #upload-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px 20px;background:var(--bg)}
 .upload-logo{font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:48px}
 .upload-logo span{color:var(--accent)}
@@ -241,7 +246,7 @@ tr:hover td{background:#f5f3ef}
 
 /* ── PRINT ── */
 @media print{
-  .sidebar,.controls,.btn,.no-print,#upload-screen{display:none!important}
+  .sidebar,.controls,.btn,.no-print,#upload-screen,#login-screen{display:none!important}
   .main{padding:0}
   .panel{display:block!important}
   body{background:#fff;font-size:11px}
@@ -256,6 +261,19 @@ tr:hover td{background:#f5f3ef}
 <body>
 
 <!-- ════ UPLOAD SCREEN ════ -->
+<div id="login-screen">
+  <div class="upload-logo">Visor <span>MYP</span> · Evaluaciones</div>
+  <div class="upload-card">
+    <div style="font-size:40px;margin-bottom:10px;opacity:.7">🔐</div>
+    <h1>Ingresar</h1>
+    <p>Profesores: usa la clave de tu asignatura.<br>Coordinación: usa la clave de coordinador.</p>
+    <input type="password" id="login-pass" placeholder="Clave" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    <div class="login-err" id="login-err"></div>
+    <button class="btn btn-primary" id="login-btn" style="width:100%" onclick="doLogin()">Ingresar</button>
+    <div><span class="login-link" onclick="showUploadScreen()">Cargar Excel (coordinador)</span></div>
+  </div>
+</div>
+
 <div id="upload-screen">
   <div class="upload-logo">Visor <span>MYP</span> · Evaluaciones</div>
   <div class="upload-card">
@@ -274,7 +292,10 @@ tr:hover td{background:#f5f3ef}
 
     <div id="file-list"></div>
 
-    <button class="btn btn-primary" id="btn-continue" style="width:100%;opacity:.4;pointer-events:none" onclick="continueToApp()">Continuar →</button>
+    <button class="btn btn-primary" id="btn-publish" style="width:100%;opacity:.4;pointer-events:none;margin-bottom:8px;display:none" onclick="continueToApp(true)">📤 Publicar para profesores y continuar</button>
+    <button class="btn" id="btn-continue" style="width:100%;opacity:.4;pointer-events:none" onclick="continueToApp(false)">Continuar sin publicar →</button>
+    <div id="publish-status" class="fl-sum" style="text-align:center"></div>
+    <div id="upload-back" style="display:none"><span class="login-link" onclick="backToApp()">← Volver al visor sin cambios</span></div>
 
     <div class="upload-note" style="margin-top:14px">Estructura esperada: fila de encabezado con nombres · col A = Área · col B = Criterio/Evaluación. Para combinar los dos semestres de un curso, los nombres de alumnos y de asignaturas deben coincidir entre ambos archivos.</div>
     <div class="upload-error" id="upload-error"></div>
@@ -294,7 +315,8 @@ tr:hover td{background:#f5f3ef}
       <label for="sb-course">Curso</label>
       <select id="sb-course" onchange="switchCourse(this.value)"></select>
     </div>
-    <span class="logo-reset no-print" onclick="resetApp()">↩ Cargar o agregar archivos</span>
+    <span class="logo-reset no-print" id="sb-upload-link" onclick="resetApp()">↩ Cargar o agregar archivos</span>
+    <span class="logo-reset no-print" id="sb-logout" style="display:none;margin-left:10px" onclick="location.reload()">⎋ Salir</span>
   </div>
   <div class="nav">
     <div class="nav-section">Vistas</div>
@@ -600,26 +622,45 @@ function setFileField(id,field,val){
 function removeFile(id){ FILES=FILES.filter(f=>f.id!==id); renderFileList(); }
 
 function updateContinueBtn(){
-  const btn=document.getElementById('btn-continue');
   const ok=FILES.length&&!Object.keys(fileProblems()).length;
-  btn.style.opacity=ok?'1':'.4'; btn.style.pointerEvents=ok?'auto':'none';
+  ['btn-continue','btn-publish'].forEach(id=>{
+    const btn=document.getElementById(id);
+    btn.style.opacity=ok?'1':'.4'; btn.style.pointerEvents=ok?'auto':'none';
+  });
+  document.getElementById('btn-publish').style.display=PF_SHEETS_URL?'block':'none';
+  document.getElementById('btn-continue').classList.toggle('btn-primary',!PF_SHEETS_URL);
 }
 
-function continueToApp(){
+async function continueToApp(publish){
   if(!FILES.length||Object.keys(fileProblems()).length) return;
+  let coordPass=null;
+  if(publish){
+    coordPass=(ROLE&&ROLE.type==='coord')?ROLE.pass:prompt('Clave de coordinador para publicar:');
+    if(coordPass==null) return;
+    if(coordPass!==COORD_PASSWORD){ showError('Clave de coordinador incorrecta.'); return; }
+  }
   const byCourse={};
   FILES.forEach(f=>{
     const c=normCourse(f.course);
     f.parsed.records.forEach(r=>{ r.semester=Number(f.sem); });
     (byCourse[c]=byCourse[c]||{})[f.sem]=f.parsed;
   });
-  CLASSES={};
+  const fromFiles={};
   Object.keys(byCourse).sort().forEach(c=>{
     const d=mergeSemesters(byCourse[c][1]||null, byCourse[c][2]||null);
     d.courseOverride=c;
-    CLASSES[c]=d;
+    fromFiles[c]=d;
   });
-  const first=CLASSES[CURRENT_COURSE]?CURRENT_COURSE:Object.keys(CLASSES)[0];
+  if(publish){
+    const ok=await publishCourses(fromFiles,coordPass);
+    if(!ok) return;
+    if(!ROLE) ROLE={type:'coord',pass:coordPass};
+    PF_SYNC.passes._coord=coordPass;
+  }
+  // Los cursos publicados que no se volvieron a cargar se mantienen
+  CLASSES=Object.assign({},PUBLISHED,fromFiles);
+  CLASSES=Object.fromEntries(Object.keys(CLASSES).sort().map(c=>[c,CLASSES[c]]));
+  const first=CLASSES[CURRENT_COURSE]?CURRENT_COURSE:Object.keys(fromFiles)[0];
   CURRENT_COURSE=first;
   DATA=CLASSES[first];
   initApp();
@@ -805,7 +846,10 @@ function initApp(){
 
 function applyCourse(){
   document.getElementById('sb-title').textContent=DATA.title;
-  document.getElementById('sb-meta').textContent=(CURRENT_COURSE?CURRENT_COURSE+' · ':'')+(DATA.period||DATA.students.length+' estudiantes');
+  const pubTxt=DATA.publishedAt?' · Datos publicados '+DATA.publishedAt:(PF_SHEETS_URL?' · Cargado desde Excel (no publicado)':'');
+  const roleTxt=ROLE?(ROLE.type==='coord'?'Coordinación':(SUBJECT_CONFIG.find(c=>c.key===ROLE.key)||{}).label||''):'';
+  document.getElementById('sb-meta').textContent=(roleTxt?roleTxt+' · ':'')+(CURRENT_COURSE?CURRENT_COURSE+' · ':'')+(DATA.period||DATA.students.length+' estudiantes')+pubTxt;
+  document.getElementById('sb-upload-link').style.display=(ROLE&&ROLE.type==='teacher')?'none':'';
   initSelects();
 }
 
@@ -816,7 +860,10 @@ function switchCourse(c){
   DATA=CLASSES[c];
   applyCourse();
   // Puntaje Final: conserva la asignatura abierta si existe en el nuevo curso
-  if(typeof pfCurrent!=='undefined'&&pfCurrent&&!DATA.records.some(r=>r.area===pfCurrent.area)) pfCurrent=null;
+  if(typeof pfCurrent!=='undefined'&&pfCurrent){
+    const same=getSubjectsInData().find(x=>x.cfg.key===pfCurrent.key);
+    pfCurrent=same?{key:same.cfg.key,area:same.area,cfg:same.cfg}:null;
+  }
   if(typeof pfCoord!=='undefined'&&pfCoord) pfCoord={student:DATA.students[0]};
   const active=document.querySelector('.panel.active');
   renderPanel(active?active.id.replace('panel-',''):'asignatura');
@@ -824,6 +871,8 @@ function switchCourse(c){
 
 // Vuelve a la pantalla de carga conservando los archivos ya cargados (para agregar o corregir)
 function resetApp(){
+  document.getElementById('upload-back').style.display=Object.keys(CLASSES).length?'block':'none';
+  document.getElementById('publish-status').textContent='';
   document.getElementById('upload-screen').style.display='flex';
   document.getElementById('app-wrap').style.display='none';
   uploadError.style.display='none';
@@ -1164,6 +1213,113 @@ function getCourseYear(){
 }
 
 // ════════════════════════════════════════════════════════════
+//  INGRESO Y DATOS PUBLICADOS (planilla central)
+//  El coordinador publica los Excel; los profesores entran con
+//  la clave de su asignatura y ven solo esa asignatura.
+// ════════════════════════════════════════════════════════════
+let ROLE=null;          // {type:'coord'|'teacher', key, pass}
+let PUBLISHED={};       // curso → DATA publicado (cargado desde la planilla)
+
+function showUploadScreen(){
+  document.getElementById('login-screen').style.display='none';
+  resetApp();
+}
+function backToApp(){
+  document.getElementById('upload-screen').style.display='none';
+  document.getElementById('app-wrap').style.display='block';
+}
+
+function roleForPass(pass){
+  if(pass===COORD_PASSWORD) return {type:'coord',pass};
+  const cfg=SUBJECT_CONFIG.find(c=>c.password===pass);
+  return cfg?{type:'teacher',key:cfg.key,pass}:null;
+}
+
+async function doLogin(){
+  const pass=document.getElementById('login-pass').value.trim();
+  const err=document.getElementById('login-err');
+  const btn=document.getElementById('login-btn');
+  err.style.display='none';
+  const role=roleForPass(pass);
+  if(!role){ err.textContent='Clave incorrecta.'; err.style.display='block'; return; }
+  btn.textContent='Cargando datos…'; btn.style.pointerEvents='none';
+  try{
+    const res=await pfJsonp({action:'loadData',pass});
+    ROLE=role;
+    if(role.type==='coord') PF_SYNC.passes._coord=pass; else PF_SYNC.passes[role.key]=pass;
+    PUBLISHED={};
+    res.courses.forEach(x=>{ const d=x.data; d.courseOverride=x.course; d.publishedAt=fmtPublished(x.published); PUBLISHED[x.course]=d; });
+    document.getElementById('sb-logout').style.display='';
+    if(!res.courses.length){
+      if(role.type==='coord'){ showUploadScreen(); showError('Aún no hay datos publicados. Carga los Excel y presiona "Publicar para profesores".'); }
+      else{ err.textContent='Coordinación aún no ha publicado datos para tu asignatura.'; err.style.display='block'; }
+      return;
+    }
+    CLASSES=Object.assign({},PUBLISHED);
+    CURRENT_COURSE=Object.keys(CLASSES)[0];
+    DATA=CLASSES[CURRENT_COURSE];
+    document.getElementById('login-screen').style.display='none';
+    // El profesor entra directo a su Puntaje Final
+    if(role.type==='teacher'){
+      document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+      document.getElementById('panel-puntajefinal').classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',/Puntaje Final/.test(b.textContent)));
+    }
+    initApp();
+  }catch(e){
+    err.textContent='No se pudieron cargar los datos: '+e.message; err.style.display='block';
+  }finally{
+    btn.textContent='Ingresar'; btn.style.pointerEvents='auto';
+  }
+}
+
+function fmtPublished(t){
+  const m=String(t||'').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+  return m?`${m[3]}-${m[2]} ${m[4]}`:String(t||'');
+}
+
+// Publica cada curso en la planilla (POST). Devuelve true si todos quedaron publicados.
+async function publishCourses(map,pass){
+  const st=document.getElementById('publish-status');
+  const courses=Object.keys(map);
+  for(let i=0;i<courses.length;i++){
+    const c=courses[i], d=map[c];
+    st.textContent=`Publicando ${c} (${i+1} de ${courses.length})…`;
+    const year=(function(){ const prev=DATA; DATA=d; const y=getCourseYear().year; DATA=prev; return y; })();
+    const payload={action:'publish',pass,year,course:c,data:JSON.stringify({students:d.students,records:d.records,title:d.title,filename:d.filename,period:d.period,courseOverride:c})};
+    let ok=false, msg='';
+    try{
+      const r=await fetch(PF_SHEETS_URL,{method:'POST',body:JSON.stringify(payload)});
+      const j=await r.json();
+      ok=!!j.ok; msg=j.error||'';
+      if(ok) d.publishedAt=fmtPublished(j.published);
+    }catch(e){
+      // Algunos navegadores no dejan leer la respuesta: se verifica cargando los datos
+      try{
+        const res=await pfJsonp({action:'loadData',pass,year});
+        const found=res.courses.find(x=>x.course===c);
+        ok=!!found&&JSON.stringify(found.data.records).length===JSON.stringify(d.records).length;
+        if(ok) d.publishedAt=fmtPublished(found.published);
+        else msg=e.message;
+      }catch(e2){ msg=e2.message; }
+    }
+    if(!ok){ st.textContent=''; showError(`No se pudo publicar ${c}: ${msg||'error desconocido'}`); return false; }
+    PUBLISHED[c]=d;
+  }
+  st.textContent=`✓ Publicados: ${courses.join(' · ')}`;
+  return true;
+}
+
+// Al abrir la página: con registro central → pantalla de ingreso; sin él → carga de Excel
+setTimeout(function startScreen(){
+  if(PF_SHEETS_URL){
+    document.getElementById('upload-screen').style.display='none';
+    document.getElementById('login-screen').style.display='flex';
+    document.getElementById('login-pass').focus();
+  }
+},0);
+
+// ════════════════════════════════════════════════════════════
 //  REGISTRO CENTRAL (Google Sheets vía Apps Script, JSONP)
 //  Cada puntaje se guarda en la planilla; el navegador sólo
 //  mantiene una copia y una cola de cambios pendientes.
@@ -1366,6 +1522,11 @@ function renderPuntajeFinal(){
   pfRenderSync();
   if(PF_SHEETS_URL&&!getCourseYear().course){ body.innerHTML=pfCourseMissingCard(); return; }
   pfLoadFromServer().then(changed=>{ if(changed) pfRerender(); });
+  if(ROLE&&ROLE.type==='teacher'){
+    const mine=getSubjectsInData().find(x=>x.cfg.key===ROLE.key);
+    if(!mine){ body.innerHTML='<p style="color:var(--muted);padding:20px">Tu asignatura no tiene datos en este curso.</p>'; return; }
+    pfCurrent={key:mine.cfg.key,area:mine.area,cfg:mine.cfg};
+  }
   if(pfCurrent){ renderPFTable(); return; }
   if(pfCoord){ renderPFStudent(); return; }
   const subjects=getSubjectsInData();
@@ -1596,7 +1757,7 @@ function renderPFTable(){
         <span id="pf-pend-count" style="margin-left:8px;font-size:12px;color:var(--warn)">${pendientes?pendientes+' con puntaje final incompleto':''}</span></div>
       <div class="controls">
         <button class="btn no-print" onclick="exportPFScores()">⬇️ Descargar mis puntajes</button>
-        <button class="btn no-print" onclick="lockSubject()">🔒 Cambiar asignatura</button>
+        ${ROLE&&ROLE.type==='teacher'?'':'<button class="btn no-print" onclick="lockSubject()">🔒 Cambiar asignatura</button>'}
       </div>
     </div>
     <details class="pf-help"><summary>Cómo funciona</summary>
