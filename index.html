@@ -833,6 +833,7 @@ function parseFormatB(raw,filename){
 }
 
 function initApp(){
+  Object.values(CLASSES).forEach(normalizeCriteriaNames);
   document.getElementById('upload-screen').style.display='none';
   document.getElementById('app-wrap').style.display='block';
   const sel=document.getElementById('sb-course');
@@ -1046,13 +1047,76 @@ const MYP_CRITERIA = {
 };
 
 // Get all criteria for an area: merge standard + any extra from data
+// Letra del criterio ("C. Creación/Ejecución" → "C"); null si no empieza con letra + punto
+function critLetter(c){ const m=String(c||'').trim().match(/^([A-Za-z])\s*[.)]/); return m?m[1].toUpperCase():null; }
+
+// Criterios de un área: los estándar MYP, pero con el nombre que trae el Excel cuando
+// coincide la letra (A/B/C/D). Así "C. Ejecución" del Excel y "C. Creación/Ejecución"
+// estándar son UN solo criterio, no dos.
 function getFullCriteria(area){
   const key = Object.keys(MYP_CRITERIA).find(k => area.toLowerCase().includes(k));
   const standard = key ? MYP_CRITERIA[key] : [];
   const fromData = [...new Set(DATA.records.filter(r=>r.area===area).map(r=>r.criteria))];
-  const merged = [...standard];
-  fromData.forEach(c=>{ if(!merged.includes(c)) merged.push(c); });
+  const merged = standard.map(sc=>{
+    const L=critLetter(sc);
+    return (L&&fromData.find(dc=>critLetter(dc)===L))||sc;
+  });
+  fromData.forEach(c=>{
+    if(merged.includes(c)) return;
+    const L=critLetter(c);
+    if(L&&merged.some(m=>critLetter(m)===L)) return; // misma letra: ya representado
+    merged.push(c);
+  });
   return merged;
+}
+
+// Unifica en los datos cargados los nombres de criterio con la misma letra dentro de un área
+// (si el Excel escribe la misma letra de dos formas, se usa la más frecuente)
+function normalizeCriteriaNames(d){
+  if(!d||!d.records) return;
+  const byArea={};
+  d.records.forEach(r=>{
+    const L=critLetter(r.criteria); if(!L) return;
+    const a=byArea[r.area]=byArea[r.area]||{};
+    const m=a[L]=a[L]||{};
+    m[r.criteria]=(m[r.criteria]||0)+1;
+  });
+  d.records.forEach(r=>{
+    const L=critLetter(r.criteria); if(!L) return;
+    const m=byArea[r.area][L];
+    const best=Object.keys(m).sort((x,y)=>m[y]-m[x])[0];
+    r.criteria=best;
+  });
+}
+
+// Puntajes finales guardados con otro nombre del mismo criterio (misma letra) → se pasan
+// al nombre actual, sin pisar un puntaje que ya exista. Se sincroniza con la planilla.
+function pfMigrateAliases(){
+  if(!DATA) return false;
+  let changed=false;
+  getSubjectsInData().forEach(({area,cfg})=>{
+    const key=cfg.key, crits=getFullCriteria(area);
+    const store=FINAL_SCORES[key]; if(!store) return;
+    Object.keys(store).forEach(old=>{
+      if(crits.includes(old)) return;
+      const L=critLetter(old); if(!L) return;
+      const target=crits.find(c=>critLetter(c)===L); if(!target) return;
+      store[target]=store[target]||{};
+      Object.entries(store[old]||{}).forEach(([st,v])=>{
+        if(!DATA.students.includes(st)) return;
+        // Solo se traslada si el criterio actual está vacío; si ya tiene puntaje, el antiguo
+        // se deja tal cual en la planilla (no se borra) para no perder ningún dato.
+        if(store[target][st]==null&&v!=null&&v!==''){
+          store[target][st]=v; pfEnqueue(key,target,st,v,true);
+          delete store[old][st]; pfEnqueue(key,old,st,'',true);
+          changed=true;
+        }
+      });
+      if(!Object.keys(store[old]).length) delete store[old];
+    });
+  });
+  if(changed){ saveFinalScores(); pfScheduleFlush(500); }
+  return changed;
 }
 
 // Fixed MYP subject order (add any not in list at end)
@@ -1396,6 +1460,7 @@ function pfLoadFromServer(force){
     // …salvo los cambios locales todavía no enviados
     PF_QUEUE.filter(q=>q.year===ci.year&&q.course===ci.course).forEach(q=>pfSetLocal(q.s,q.k,q.e,q.p));
     saveFinalScores();
+    pfMigrateAliases();
     PF_SYNC.loadedFor=key; PF_SYNC.state='idle'; PF_SYNC.error='';
     return true;
   }).catch(err=>{
@@ -1526,6 +1591,7 @@ function renderPuntajeFinal(){
   const body=document.getElementById('pf-body');
   pfRenderSync();
   if(PF_SHEETS_URL&&!getCourseYear().course){ body.innerHTML=pfCourseMissingCard(); return; }
+  pfMigrateAliases();
   pfLoadFromServer().then(changed=>{ if(changed) pfRerender(); });
   if(ROLE&&ROLE.type==='teacher'){
     const mine=getSubjectsInData().find(x=>x.cfg.key===ROLE.key);
@@ -1985,6 +2051,7 @@ function printPanelOnly(id){
 function printCalifFinal(){ printPanelOnly('panel-califfinal'); }
 function renderCalifFinal(){
   if(!DATA) return;
+  pfMigrateAliases();
   const sel=document.getElementById('cf-subject');
   const subjects=getSubjectsInData();
   const prev=sel.value;
